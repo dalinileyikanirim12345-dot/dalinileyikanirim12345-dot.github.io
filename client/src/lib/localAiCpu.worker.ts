@@ -36,7 +36,7 @@ async function generate(id: string, messages: ChatMessage[], maxTokens: number, 
     skip_special_tokens: true,
     callback_function: (chunk: string) => { text += chunk; post({ type: "token", id, text }); },
   });
-  await model.generate({ ...inputs, max_new_tokens: maxTokens, do_sample: temperature > 0, temperature: Math.max(temperature, 0.01), top_p: 0.9, repetition_penalty: 1.1, streamer });
+  await (model.generate as unknown as (options: Record<string, unknown>) => Promise<unknown>)({ ...inputs, max_new_tokens: maxTokens, do_sample: temperature > 0, temperature: Math.max(temperature, 0.01), top_p: 0.9, repetition_penalty: 1.1, streamer });
   post({ type: "done", id, text });
 }
 
