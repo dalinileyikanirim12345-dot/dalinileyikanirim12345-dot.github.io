@@ -13,6 +13,8 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  Maximize2,
+  Minimize2,
   Menu,
   Mic,
   MoreHorizontal,
@@ -35,11 +37,13 @@ import type { Question } from "../data/questionBank";
 import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import { publicAsset } from "../lib/assets";
-import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
+import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, localAiSupported, localChat, selectLocalModel, subscribeLocalAi } from "../lib/localAi";
 import ModelPicker from "../components/ModelPicker";
+import DailyRoutines from "../components/DailyRoutines";
 import { isWebDistribution } from "../lib/platform";
 import { useAuth } from "../contexts/AuthContext";
 import { addLeaderboardPoints, pointsForDifficulty } from "../lib/leaderboard";
+import { removeExpiredMessages, secondsUntilExpiry } from "../lib/transientChatMemory";
 const CommunityPromotion = lazy(() => import("../components/CommunityPromotion"));
 const StudyTools = lazy(() => import("../components/StudyTools"));
 const StudentPanels = lazy(() => import("../components/StudentPanels"));
@@ -60,6 +64,7 @@ const Final20Panel = lazy(() => import("../components/Final20Panel"));
   gifId?: string;
   audioUrl?: string;
   videoUrl?: string;
+  expiresAt?: number;
  };
 
 const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
@@ -118,6 +123,13 @@ const topicCatalog: Record<string, string[]> = {
 
 function localDateKey(date = new Date()) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+function safeStorageGet(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function safeStorageSet(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* keep the current session usable */ }
 }
 
 function readDailyGoal() {
@@ -237,10 +249,14 @@ function Avatar({ small = false }: { small?: boolean }) {
 export default function Home() {
   const { user, logout } = useAuth();
   const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [memoryNow, setMemoryNow] = useState(Date.now());
+  const [memoryNotice, setMemoryNotice] = useState("");
+  const memoryNoticeTimer = useRef<number | null>(null);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<Mode>("text");
   const [activeNav, setActiveNav] = useState("Koç ekranı");
   const [isSending, setIsSending] = useState(false);
+  const [chatFullscreen, setChatFullscreen] = useState(false);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isPlaying, setIsPlaying] = useState<string | null>(null);
@@ -251,18 +267,19 @@ export default function Home() {
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
   const [isQuestionLoading, setIsQuestionLoading] = useState(false);
   const [aiState, setAiState] = useState(getLocalAiState);
-  const [offlineMode, setOfflineMode] = useState(() => localStorage.getItem("neh-offline-mode") === "true" || (typeof navigator !== "undefined" && !navigator.onLine));
+  const [offlineMode, setOfflineMode] = useState(() => safeStorageGet("neh-offline-mode") === "true" || (typeof navigator !== "undefined" && !navigator.onLine));
   const [offlineQuestionPack, setOfflineQuestionPack] = useState(hasOfflineQuestionPack);
   const [dailyGoal, setDailyGoal] = useState(readDailyGoal);
   const [questionsSolved, setQuestionsSolved] = useState(readDailyQuestionCount);
+  const [routineStats, setRoutineStats] = useState({ completed: 0, total: 4, percent: 0 });
   const [subjectFilter, setSubjectFilter] = useState("Tümü");
   const [topicFilter, setTopicFilter] = useState("Tümü");
   const [difficultyFilter, setDifficultyFilter] = useState("Tümü");
-  const [paletteName, setPaletteName] = useState<keyof typeof palettes>(() => (localStorage.getItem("lgskoc-palette") as keyof typeof palettes) || "Derin Mavi");
+  const [paletteName, setPaletteName] = useState<keyof typeof palettes>(() => (safeStorageGet("lgskoc-palette") as keyof typeof palettes) || "Derin Mavi");
   const [countdown, setCountdown] = useState("");
-  const [profileName, setProfileName] = useState(() => user?.displayName?.trim().split(/\s+/)[0] || localStorage.getItem("oh-profile-name") || "");
-  const [profileLastName] = useState(() => user?.displayName?.trim().split(/\s+/).slice(1).join(" ") || localStorage.getItem("oh-profile-last-name") || "");
-  const [showOnboarding, setShowOnboarding] = useState(() => !user?.displayName?.trim() && !localStorage.getItem("oh-profile-name"));
+  const [profileName, setProfileName] = useState(() => user?.displayName?.trim().split(/\s+/)[0] || safeStorageGet("oh-profile-name") || "");
+  const [profileLastName] = useState(() => user?.displayName?.trim().split(/\s+/).slice(1).join(" ") || safeStorageGet("oh-profile-last-name") || "");
+  const [showOnboarding, setShowOnboarding] = useState(() => !user?.displayName?.trim() && !safeStorageGet("oh-profile-name"));
   const [showMega, setShowMega] = useState(false);
   const [showPageAI, setShowPageAI] = useState(false);
   const [showErrorResearch, setShowErrorResearch] = useState(false);
@@ -282,13 +299,57 @@ export default function Home() {
   useEffect(() => subscribeLocalAi(setAiState), []);
 
   useEffect(() => {
+    setMessages((current) => {
+      let changed = false;
+      const now = Date.now();
+      const next = current.map((message) => {
+        if (message.expiresAt) return message;
+        changed = true;
+        return { ...message, expiresAt: now + 30_000 };
+      });
+      return changed ? next : current;
+    });
+  }, [messages]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setMemoryNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!chatFullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setChatFullscreen(false); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [chatFullscreen]);
+
+  useEffect(() => {
+    if (!messages.some((message) => message.expiresAt && message.expiresAt <= memoryNow)) return;
+    setMessages((current) => removeExpiredMessages(current, Date.now()));
+    setMemoryNotice("30 sn bellek süresi doldu; sohbet temizlendi.");
+    if (memoryNoticeTimer.current !== null) window.clearTimeout(memoryNoticeTimer.current);
+    memoryNoticeTimer.current = window.setTimeout(() => setMemoryNotice(""), 4000);
+  }, [memoryNow, messages]);
+
+  useEffect(() => () => {
+    if (memoryNoticeTimer.current !== null) window.clearTimeout(memoryNoticeTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!user || aiState.modelId || aiState.status !== "idle" || !localAiSupported()) return;
+    void selectLocalModel("smollm2-360m")
+      .then(() => toast.success("Hafif AI hazır — Öğretmen moduna geçildi."))
+      .catch((error) => toast.info(`Hafif AI otomatik başlatılamadı; istersen model menüsünden yeniden dene. ${error instanceof Error ? error.message : ""}`));
+  }, [user, aiState.modelId, aiState.status]);
+
+  useEffect(() => {
     const updateGoal = () => setDailyGoal(readDailyGoal());
     window.addEventListener("neh-goals-updated", updateGoal);
     return () => window.removeEventListener("neh-goals-updated", updateGoal);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("lgskoc-palette", paletteName);
+    safeStorageSet("lgskoc-palette", paletteName);
     const root = document.documentElement;
     root.style.setProperty("--accent-primary", palettes[paletteName][0]);
     root.style.setProperty("--accent-secondary", palettes[paletteName][1]);
@@ -323,7 +384,7 @@ export default function Home() {
 
   const recordQuestionAnswer = (question: Question, correct: boolean) => {
     const nextCount = readDailyQuestionCount() + 1;
-    localStorage.setItem("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount }));
+    safeStorageSet("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount }));
     setQuestionsSolved(nextCount);
     if (!correct || !user) return;
     const points = pointsForDifficulty(question.difficulty);
@@ -390,7 +451,9 @@ export default function Home() {
         throw new Error("Bu sürümde sohbet ve soru üretimi cihazında çalışır. Yerel görsel modeli uygulamaya ekli olmadığı için görsel üretimi kapalıdır.");
       } else if (sentMode === "gif" || sentMode === "video") {
         reply = fallbackReply(text, sentMode);
-      } else if (sentMode === "solve" && (offlineMode || !navigator.onLine)) {
+      } else if ((aiState.status === "downloading" || aiState.status === "preparing") && sentMode !== "solve") {
+        reply = fallbackReply(text, sentMode);
+      } else if (sentMode === "solve" && (offlineMode || !navigator.onLine || aiState.status === "downloading" || aiState.status === "preparing")) {
         const correct = selectedChoice === currentQuestion?.answer;
         reply = `${correct ? "Doğru!" : `Doğru cevap ${currentQuestion?.answer}.`} ${currentQuestion?.explanation ?? ""}`;
       } else {
@@ -423,11 +486,13 @@ export default function Home() {
         audioUrl: sentMode === "video" ? publicAsset("audio/uslu-ifadeler-ders.mp3") : sentMode === "voice" ? publicAsset("audio/lgskoc-demo.wav") : undefined,
       };
       setMessages((current) => streamId
-        ? current.map((message) => message.id === streamId ? coachMessage : message)
+        ? current.some((message) => message.id === streamId)
+          ? current.map((message) => message.id === streamId ? coachMessage : message)
+          : [...current, coachMessage].slice(-40)
         : [...current, coachMessage].slice(-40));
       if (sentMode === "solve") {
         const nextCount = readDailyQuestionCount() + 1;
-        localStorage.setItem("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount }));
+        safeStorageSet("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount }));
         setQuestionsSolved(nextCount);
       }
       if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
@@ -509,7 +574,7 @@ export default function Home() {
         <div className={`status-pill ${aiState.status === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {`${getLocalModelLabel().toLocaleUpperCase("tr")} · ${aiState.status === "ready" ? "HAZIR" : aiState.status === "downloading" ? "İNDİRİLİYOR" : aiState.status === "preparing" ? "HAZIRLANIYOR" : aiState.status === "error" ? "YÜKLENEMEDİ" : !localAiSupported() ? "WEBGPU GEREKLİ" : aiState.modelId ? "İLK KULLANIMDA AÇILIR" : "İSTEĞE BAĞLI"}`}</div>
         <ModelPicker context="Yapay koç" />
         {(aiState.status === "downloading" || aiState.status === "preparing") && <div className="model-progress" aria-live="polite"><div className="model-progress-copy"><strong>{aiState.status === "downloading" ? "Model indiriliyor" : "İndirme tamamlandı · model hazırlanıyor"}</strong>{downloadedModelProgress !== undefined && <span>%{downloadedModelProgress}</span>}</div>{downloadedModelProgress !== undefined && <div className="model-progress-track"><span style={{ width: `${downloadedModelProgress}%` }} /></div>}<small>{aiState.status === "downloading" ? `${formatBytes(aiState.downloadedBytes)} / ${formatBytes(aiState.totalBytes)}${formatSpeed(aiState.speedBytesPerSecond) ? ` · ${formatSpeed(aiState.speedBytesPerSecond)}` : " · hız ölçülüyor"}${aiState.etaSeconds ? ` · yaklaşık ${formatEta(aiState.etaSeconds)} kaldı` : ""} · kesilirse sonraki denemede sürer` : "Cihaz ve tarayıcı model belleğini hazırlıyor; bu aşama indirme yüzdesi değildir."}</small></div>}
-        <button className={`offline-toggle ${offlineMode ? "is-offline" : ""}`} type="button" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); localStorage.setItem("neh-offline-mode", String(next)); toast.success(next ? "Çevrimdışı çalışma açık; sorular yerel havuzdan seçilecek." : "Çevrimdışı çalışma kapalı."); }}>{offlineMode ? "ÇEVRİMDIŞI MOD AÇIK" : "ÇEVRİMDIŞI MOD KAPALI"}</button>
+        <button className={`offline-toggle ${offlineMode ? "is-offline" : ""}`} type="button" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); safeStorageSet("neh-offline-mode", String(next)); toast.success(next ? "Çevrimdışı çalışma açık; sorular yerel havuzdan seçilecek." : "Çevrimdışı çalışma kapalı."); }}>{offlineMode ? "ÇEVRİMDIŞI MOD AÇIK" : "ÇEVRİMDIŞI MOD KAPALI"}</button>
 
         <nav className="main-nav" aria-label="Ana menü">
           <div className="nav-caption">ÇALIŞMA ALANI</div>
@@ -567,23 +632,26 @@ export default function Home() {
           <div className="stats-row">
             <div className="stat-card stat-red"><div className="stat-icon"><Target size={17} /></div><div><span className="metric-label">BUGÜNÜN HEDEFİ</span><strong>{questionsSolved} <small>/ {dailyGoal} soru</small></strong><div className="stat-progress"><span style={{ width: `${dailyProgress}%` }} /></div></div><b>%{dailyProgress}</b></div>
             <div className="stat-card stat-blue"><div className="stat-icon"><Clock3 size={17} /></div><div><span className="metric-label">ODAK SÜRESİ</span><strong>48 <small>/ 60 dakika</small></strong><div className="stat-progress"><span style={{ width: "80%" }} /></div></div><b>%80</b></div>
-            <div className="stat-card stat-green"><div className="stat-icon"><Check size={17} /></div><div><span className="metric-label">TAMAMLANAN GÖREV</span><strong>4 <small>/ 5 görev</small></strong><div className="stat-progress"><span style={{ width: "80%" }} /></div></div><b>%80</b></div>
+            <div className="stat-card stat-green"><div className="stat-icon"><Check size={17} /></div><div><span className="metric-label">TAMAMLANAN GÖREV</span><strong>{routineStats.completed} <small>/ {routineStats.total} görev</small></strong><div className="stat-progress"><span style={{ width: `${routineStats.percent}%` }} /></div></div><b>%{routineStats.percent}</b></div>
           </div>
 
+          <DailyRoutines onProgress={(completed, total, percent) => setRoutineStats({ completed, total, percent })} />
+
           <section className="qwen-home-card" aria-label="Qwen3 yerel yapay zeka kurulumu">
-            <div className="qwen-home-copy"><span className="section-kicker"><span /> İSTEĞE BAĞLI · CİHAZINDA ÇALIŞIR</span><h2>Yapay Öğretmen, Soru Alanı ve Mega Akademi için Qwen3’ü indir</h2><p>Bir kez indirip tarayıcı önbelleğinde sakla; model hazır olduğunda bu üç alanda internet üzerinden AI isteği göndermeden kullan. WebGPU destekli cihazlarda yaklaşık 335 MB. İndirme sen başlatana kadar başlamaz.</p></div>
+            <div className="qwen-home-copy"><span className="section-kicker"><span /> CİHAZINDA ÇALIŞIR · QWEN3 İSTEĞE BAĞLI</span><h2>Yapay Öğretmen, Soru Alanı ve Mega Akademi için Qwen3</h2><p>İlk girişte en hafif model otomatik hazırlanmaya çalışır; bağlantı yoksa temel algoritma yanıtları kullanılabilir. Daha iyi ortak model olan Qwen3’ü bir kez indirip bu üç alanda kullanabilirsin. WebGPU destekli cihazlarda yaklaşık 335 MB; Qwen3 indirmesi düğmeye basınca başlar.</p></div>
             <ModelPicker context="Qwen3 · ortak yerel AI" preferredModelId="qwen3-0.6b" allowedModelIds={["qwen3-0.6b"]} />
           </section>
 
           <div className="workspace-grid">
-            <section className="chat-panel">
-              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div>
+            <section className={`chat-panel${chatFullscreen ? " chat-panel-fullscreen" : ""}`}>
+              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5 · 30 SN GEÇİCİ BELLEK</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><div className="panel-head-actions"><button className="more-button" type="button" onClick={() => setChatFullscreen((value) => !value)} aria-label={chatFullscreen ? "Tam ekrandan çık" : "Sohbeti tam ekranda aç"} title={chatFullscreen ? "Tam ekrandan çık (Esc)" : "Tam ekran sohbet"}>{chatFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div></div>
               <div className="chat-feed">
                 <div className="day-divider"><span>BUGÜN, {getTodayLabel()}</span></div>
+                {memoryNotice && <div className="memory-expired-notice" role="status" aria-live="polite">{memoryNotice}</div>}
                 {messages.map((message) => (
                   <div key={message.id} className={`message-row ${message.role === "student" ? "student-row" : ""}`}>
                     {message.role === "coach" ? <div className="coach-mini"><Sparkles size={14} /></div> : <Avatar small />}
-                  <div className="message-stack"><div className={`message-bubble ${message.role === "student" ? "student-bubble" : "coach-bubble"}`}>{message.role === "coach" ? <div className="coach-message-text">{message.text}</div> : <p>{message.text}</p>}{message.asset && <StudyCard kind={message.asset} imageUrl={message.imageUrl} gifId={message.gifId} videoUrl={message.videoUrl} />}{message.audioUrl && <audio className="coach-audio" controls preload="metadata" src={message.audioUrl} aria-label="LGSKoç gerçek sesli yanıtı" />}</div><div className="message-meta"><span>{message.time}</span>{message.role === "coach" && <button onClick={() => speak(message.text, message.id)} className={isPlaying === message.id ? "is-speaking" : ""} aria-label="Yanıtı sesli oku"><Volume2 size={13} /> {isPlaying === message.id ? "Dinleniyor" : "Dinle"}</button>}</div></div>
+                  <div className="message-stack"><div className={`message-bubble ${message.role === "student" ? "student-bubble" : "coach-bubble"}`}>{message.role === "coach" ? <div className="coach-message-text">{message.text}</div> : <p>{message.text}</p>}{message.asset && <StudyCard kind={message.asset} imageUrl={message.imageUrl} gifId={message.gifId} videoUrl={message.videoUrl} />}{message.audioUrl && <audio className="coach-audio" controls preload="metadata" src={message.audioUrl} aria-label="LGSKoç gerçek sesli yanıtı" />}</div><div className="message-meta"><span>{message.time}</span><span className="memory-countdown" aria-label={`Mesaj ${secondsUntilExpiry(message.expiresAt, memoryNow)} saniye sonra silinecek`}>{secondsUntilExpiry(message.expiresAt, memoryNow)} sn sonra silinir</span>{message.role === "coach" && <button onClick={() => speak(message.text, message.id)} className={isPlaying === message.id ? "is-speaking" : ""} aria-label="Yanıtı sesli oku"><Volume2 size={13} /> {isPlaying === message.id ? "Dinleniyor" : "Dinle"}</button>}</div></div>
                   </div>
                 ))}
                 {isSending && !streamingMessageId && <div className="message-row"><div className="coach-mini"><Sparkles size={14} /></div><div className="typing-bubble"><span /><span /><span /></div></div>}
@@ -595,11 +663,11 @@ export default function Home() {
                 </div>
                 {mode === "solve" && <div className="solve-box">
                   <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion ? `${currentQuestion.subject} · ${currentQuestion.topic} · ${currentQuestion.id.startsWith("local-") ? "AI sorusu" : "hazır soru"}` : "AI sorusu veya offline soru bankası"}</strong></div><span className="certainty-note">Cevap anahtarı</span></div>
-                  <div className="offline-question-tools"><button type="button" className="offline-pack-button" onClick={() => { try { const count = saveOfflineQuestionPack(); setOfflineQuestionPack(true); toast.success(`${count} soru bu cihazda çevrimdışı kullanıma kaydedildi.`); } catch { toast.error("Soru paketi kaydedilemedi; cihaz depolama alanını kontrol et."); } }}><Download size={14} />{offlineQuestionPack ? `${OFFLINE_PACK_SIZE} soru çevrimdışı hazır` : `${OFFLINE_PACK_SIZE} soruyu çevrimdışı indir`}</button><span>{offlineMode ? "Sorular cihazındaki yerel havuzdan seçiliyor." : "Bağlantı veya AI yoksa hazır sorular otomatik kullanılır."}</span><button type="button" className="offline-mode-link" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); localStorage.setItem("neh-offline-mode", String(next)); }}>{offlineMode ? "AI moduna dön" : "Offline soru çöz"}</button></div>
+                  <div className="offline-question-tools"><button type="button" className="offline-pack-button" onClick={() => { try { const count = saveOfflineQuestionPack(); setOfflineQuestionPack(true); toast.success(`${count} soru bu cihazda çevrimdışı kullanıma kaydedildi.`); } catch { toast.error("Soru paketi kaydedilemedi; cihaz depolama alanını kontrol et."); } }}><Download size={14} />{offlineQuestionPack ? `${OFFLINE_PACK_SIZE} soru çevrimdışı hazır` : `${OFFLINE_PACK_SIZE} soruyu çevrimdışı indir`}</button><span>{offlineMode ? "Sorular cihazındaki yerel havuzdan seçiliyor." : "Bağlantı veya AI yoksa hazır sorular otomatik kullanılır."}</span><button type="button" className="offline-mode-link" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); safeStorageSet("neh-offline-mode", String(next)); }}>{offlineMode ? "AI moduna dön" : "Offline soru çöz"}</button></div>
                   <div className="question-filters" aria-label="Soru filtreleri">
                     <label>Ders<select value={subjectFilter} onChange={(event) => { const value = event.target.value; setSubjectFilter(value); setTopicFilter("Tümü"); void pickQuestion(value, "Tümü", difficultyFilter); }}><option>Tümü</option><option>Matematik</option><option>Türkçe</option><option>Fen Bilimleri</option><option>İnkılap Tarihi</option><option>Din Kültürü</option><option>İngilizce</option></select></label>
                     <label>Ünite<select value={availableTopics.includes(topicFilter) ? topicFilter : "Tümü"} onChange={(event) => { const value = event.target.value; setTopicFilter(value); void pickQuestion(subjectFilter, value, difficultyFilter); }}><option>Tümü</option>{availableTopics.map((topic) => <option key={topic}>{topic}</option>)}</select></label>
-                    <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); void pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
+                    <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); void pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option value="Kolay">Temel</option><option value="Orta">Orta</option><option value="Zor">Yeni Nesil</option></select></label>
                     <button type="button" className="new-question-button" disabled={isQuestionLoading} onClick={() => { void pickQuestion(); }}>{isQuestionLoading ? "Soru hazırlanıyor…" : "Yeni soru"}</button>
                   </div>
                   <div className="solve-question">{isQuestionLoading ? aiState.status === "downloading" ? `${localModelName} indiriliyor: ${formatBytes(aiState.downloadedBytes)}${aiState.totalBytes ? ` / ${formatBytes(aiState.totalBytes)}` : ""}.` : "Cihazda soru hazırlanıyor…" : currentQuestion ? studentQuestionText(draft.trim() || currentQuestion.question) : `Yeni soru seç. Hazır soru havuzu internet olmadan da çalışır; ${localModelDownloadHint}.`}</div>
@@ -640,7 +708,7 @@ export default function Home() {
           <div className="platform-promo-copy">
             <span className="platform-download-kicker">WEB SÜRÜMÜ / PAKETLİ UYGULAMA SEÇENEKLERİ</span>
             <h2 id="platform-promo-title">Daha kapsamlı deneyim için APK veya EXE’yi deneyin.</h2>
-            <p>Bu web sürümü hafif ve kolay erişilebilir temel çalışma alanıdır; paketli Android ve Windows sürümleri yerel AI modeli ile çevrimdışı içerikleri uygulamaya dahil eder. Webde bazı özellikler bağlantı ve tarayıcı desteğine bağlı olarak daha sınırlı çalışabilir.</p>
+            <p>Bu sayfa web sürümüdür. APK/EXE/ZIP dosyalarının gerçekten yayımlanıp yayımlanmadığını GitHub Releases sayfasında kontrol et; bu web dağıtımı yerel model ağırlıklarını uygulama paketine gömmez.</p>
           </div>
           <div className="platform-promo-actions">
             <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Android APK ve indirme seçenekleri <ArrowUpRight size={15} /></a>
@@ -650,7 +718,7 @@ export default function Home() {
           </div>
         </section>}
         {isWebDistribution() && <Suspense fallback={null}><CommunityPromotion /></Suspense>}
-        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
+        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH v0.7 <span className="footer-separator">/</span> 8. sınıf LGS • Qwen3 isteğe bağlı • sohbet belleği 30 sn</span></footer>
       </main>
       <Suspense fallback={<div className="lazy-panel-loading" role="status">Bölüm açılıyor…</div>}>
         {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
@@ -660,7 +728,7 @@ export default function Home() {
         {showFinal20 && <Final20Panel onClose={() => { setShowFinal20(false); setActiveNav("Koç ekranı"); }} onPrompt={(prompt) => { setShowFinal20(false); setActiveNav("Koç ekranı"); handleQuickAction(prompt); }} />}
         {showPageAI && <PageAI page={activeNav} onClose={() => setShowPageAI(false)} />}
       </Suspense>
-      {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; localStorage.setItem("oh-profile-name", name); localStorage.setItem("oh-profile-grade", String(form.get("grade") || "8. sınıf")); localStorage.setItem("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Koçun sana hangi adla seslensin?</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
+      {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; safeStorageSet("oh-profile-name", name); safeStorageSet("oh-profile-grade", String(form.get("grade") || "8. sınıf")); safeStorageSet("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Koçun sana hangi adla seslensin?</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
     </div>
   );
 }

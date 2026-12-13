@@ -12,6 +12,21 @@ type Feedback = { correct: boolean; title: string; shortText?: string; longText?
 
 const subjects = ["Tümü", ...Array.from(new Set(questionBank.map((question) => question.subject)))];
 const difficultyOptions = ["Tümü", "Kolay", "Orta", "Zor"] as const;
+const QUESTION_HISTORY_KEY = "neh-question-history-v07";
+
+function readQuestionHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(QUESTION_HISTORY_KEY) || "{}") as { ids?: unknown; texts?: unknown };
+    return {
+      ids: Array.isArray(saved.ids) ? saved.ids.filter((item): item is string => typeof item === "string").slice(-200) : [],
+      texts: Array.isArray(saved.texts) ? saved.texts.filter((item): item is string => typeof item === "string").slice(-200) : [],
+    };
+  } catch { return { ids: [], texts: [] }; }
+}
+
+function questionFingerprint(value: string) {
+  return value.toLocaleLowerCase("tr-TR").normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
 
 function displayText(value: string) {
   return value.replace(/\^0/g, "⁰").replace(/\^1/g, "¹").replace(/\^2/g, "²").replace(/\^3/g, "³").replace(/\^4/g, "⁴").replace(/\^5/g, "⁵").replace(/\^6/g, "⁶").replace(/\^7/g, "⁷").replace(/\^8/g, "⁸").replace(/\^9/g, "⁹").replace(/sqrt\(([^)]+)\)/gi, "√$1");
@@ -57,7 +72,9 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
   const [error, setError] = useState("");
   const [offlinePackReady, setOfflinePackReady] = useState(hasOfflineQuestionPack);
   const [aiState, setAiState] = useState(getLocalAiState);
-  const recentQuestions = useRef<string[]>([]);
+  const questionHistory = useRef(readQuestionHistory());
+  const recentQuestions = useRef<string[]>(questionHistory.current.texts);
+  const recentQuestionIds = useRef<string[]>(questionHistory.current.ids);
   const lastQuestionId = useRef<string | undefined>(undefined);
 
   const topics = useMemo(() => {
@@ -70,7 +87,10 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
   useEffect(() => subscribeLocalAi(setAiState), []);
 
   const remember = (item: Question) => {
-    recentQuestions.current = [...recentQuestions.current, item.question].slice(-5);
+    const fingerprint = questionFingerprint(item.question);
+    recentQuestions.current = [...recentQuestions.current, fingerprint].slice(-200);
+    recentQuestionIds.current = [...recentQuestionIds.current.filter((id) => id !== item.id), item.id].slice(-200);
+    try { localStorage.setItem(QUESTION_HISTORY_KEY, JSON.stringify({ ids: recentQuestionIds.current, texts: recentQuestions.current })); } catch { /* keep in-memory history for this visit */ }
     lastQuestionId.current = item.id;
   };
 
@@ -99,7 +119,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
     }
 
     if (!offlineMode && !canRequestRemote && !localAiSupported()) {
-      const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current);
+      const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current, recentQuestionIds.current);
       remember(bankQuestion);
       setQuestion(bankQuestion);
       setSource("bank");
@@ -108,14 +128,26 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
       return;
     }
 
+    if (!offlineMode && (aiState.status === "downloading" || aiState.status === "preparing")) {
+      const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current, recentQuestionIds.current);
+      remember(bankQuestion);
+      setQuestion(bankQuestion);
+      setSource("bank");
+      setError("Hafif AI hazırlanırken sohbet ve soru çözümü hazır soru bankasıyla kesintisiz sürer.");
+      setLoading(false);
+      return;
+    }
+
     if (!offlineMode) {
       try {
-        const local = generatedAsQuestion(await generateLocalQuestion(
-          subject === "Tümü" ? "8. sınıf LGS derslerinden bir ders" : subject,
-          topic === "Tümü" ? "müfredata uygun, yeni bir ünite" : topic,
-          difficulty === "Tümü" ? "Orta" : difficulty,
-          recentQuestions.current,
-        ));
+        const questionSubject = subject === "Tümü" ? "8. sınıf LGS derslerinden bir ders" : subject;
+        const questionTopic = topic === "Tümü" ? "müfredata uygun, yeni bir ünite" : topic;
+        const questionDifficulty = difficulty === "Tümü" ? "Orta" : difficulty;
+        let local = generatedAsQuestion(await generateLocalQuestion(questionSubject, questionTopic, questionDifficulty, recentQuestions.current));
+        for (let attempt = 0; attempt < 2 && recentQuestions.current.includes(questionFingerprint(local.question)); attempt += 1) {
+          local = generatedAsQuestion(await generateLocalQuestion(questionSubject, questionTopic, questionDifficulty, recentQuestions.current));
+        }
+        if (recentQuestions.current.includes(questionFingerprint(local.question))) throw new Error("AI aynı soruya benzer bir içerik üretti; soru bankasından farklı bir soru seçildi.");
         remember(local);
         setQuestion(local);
         setSource("local");
@@ -124,7 +156,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
         return;
       } catch (cause) {
         const localError = cause instanceof Error ? cause.message : "Cihazdaki AI şu anda kullanılamıyor.";
-        const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current);
+        const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current, recentQuestionIds.current);
         remember(bankQuestion);
         setQuestion(bankQuestion);
         setSource("bank");
@@ -134,7 +166,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
       }
     }
 
-    const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current);
+    const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current, recentQuestionIds.current);
     remember(bankQuestion);
     setQuestion(bankQuestion);
     setSource("bank");
@@ -200,7 +232,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
         <div className="question-area-heading">
           <span className="eyebrow">MEGA AKADEMİDEN SONRA / LGS PRATİĞİ</span>
           <h2 id="question-area-title">Soru alanı</h2>
-          <p>Filtreleri belirle, soruyu yalnızca istediğinde yükle. Cevap kontrol edilmeden soru değişmez.</p>
+          <p>Şu an 8. sınıf LGS konuları destekleniyor. 7. sınıf: sonraki sürüm. Filtreleri belirle, soruyu yalnızca istediğinde yükle.</p>
         </div>
         <div className="question-area-tools">
           <span className={`question-source-badge ${source ?? "idle"}`}>{sourceLabel}</span>
@@ -209,9 +241,10 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
       </div>
 
       <div className="question-filters question-area-filters" aria-label="Soru filtreleri">
+        <label>Sınıf<select aria-label="Sınıf seviyesi"><option>8. sınıf</option><option disabled>7. sınıf · yakında</option></select></label>
         <label>Ders<select value={subject} onChange={(event) => { setSubject(event.target.value); setTopic("Tümü"); }}><option value="Tümü">Tüm dersler</option>{subjects.filter((item) => item !== "Tümü").map((item) => <option key={item}>{item}</option>)}</select></label>
         <label>Ünite<select value={topics.includes(topic) ? topic : "Tümü"} onChange={(event) => setTopic(event.target.value)}><option value="Tümü">Tüm üniteler</option>{topics.filter((item) => item !== "Tümü").map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label>Zorluk<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as (typeof difficultyOptions)[number])}>{difficultyOptions.map((item) => <option key={item} value={item}>{item === "Tümü" ? "Tüm zorluklar" : item}</option>)}</select></label>
+        <label>Zorluk<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as (typeof difficultyOptions)[number])}><option value="Tümü">Tüm zorluklar</option><option value="Kolay">Temel</option><option value="Orta">Orta</option><option value="Zor">Yeni Nesil</option></select></label>
         <button type="button" className="question-new-button" onClick={() => { void nextQuestion(); }} disabled={cannotAdvance}>
           {loading ? <><Loader2 size={15} className="spin" /> Soru hazırlanıyor</> : <><Sparkles size={15} /> Yeni soru</>}
         </button>

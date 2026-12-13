@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
+import { toast } from "sonner";
 import "./index.css";
 
 declare global {
@@ -16,6 +17,16 @@ declare global {
 }
 
 const queryClient = new QueryClient();
+
+window.addEventListener("error", (event) => {
+  console.error("[Global UI Error]", event.error ?? event.message);
+  toast.error("Beklenmeyen bir sorun oluştu. Sayfa kullanılabilir durumda; işlemi yeniden deneyebilirsin.", { id: "neh-global-error" });
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  console.error("[Unhandled Promise Rejection]", event.reason);
+  toast.error("Bir işlem tamamlanamadı. İnternet bağlantını kontrol edip yeniden deneyebilirsin.", { id: "neh-unhandled-rejection" });
+});
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {
   if (!(error instanceof TRPCClientError)) return;

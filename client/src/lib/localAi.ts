@@ -43,6 +43,16 @@ const SELECTED_KEY = "neh-local-model";
 const CPU_CACHE = "transformers-cache";
 const SYSTEM_PROMPT = "Sen 8. sınıf öğrencilerine LGS'ye hazırlıkta yardım eden sabırlı bir Türkçe çalışma öğretmenisin. Her zaman Türkçe cevap ver. Kısa, net ve adım adım anlat. Emin olmadığın bilgiyi uydurma.";
 
+function safeStorageGet(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function safeStorageSet(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* model remains usable for this session */ }
+}
+function safeStorageRemove(key: string) {
+  try { localStorage.removeItem(key); } catch { /* model remains usable for this session */ }
+}
+
 type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 type CompleteOptions = { onText?: (text: string) => void; maxTokens?: number; temperature?: number; json?: boolean };
 type Runner = { complete: (messages: ChatMessage[], options: CompleteOptions) => Promise<string>; unload: () => Promise<void> };
@@ -57,7 +67,7 @@ let backendPromise: Promise<LocalBackend> | null = null;
 
 function readSelectedModelId() {
   if (typeof localStorage === "undefined") return undefined;
-  const stored = localStorage.getItem(SELECTED_KEY) ?? undefined;
+  const stored = safeStorageGet(SELECTED_KEY) ?? undefined;
   return LOCAL_MODELS.some((model) => model.id === stored) ? stored : undefined;
 }
 
@@ -114,7 +124,7 @@ export async function isModelDownloaded(id: string) {
 
 export async function selectLocalModel(id: string) {
   if (!getModel(id)) throw new Error("Bilinmeyen model.");
-  localStorage.setItem(SELECTED_KEY, id);
+  safeStorageSet(SELECTED_KEY, id);
   update({ modelId: id }, true);
   return ensureRunner();
 }
@@ -137,7 +147,7 @@ export async function removeLocalModel(id: string) {
     await deleteModelAllInfoInCache(webgpuId(model, backend));
   }
   if (state.modelId === id) {
-    localStorage.removeItem(SELECTED_KEY);
+    safeStorageRemove(SELECTED_KEY);
     update({ status: "idle", modelId: undefined }, true);
   }
 }

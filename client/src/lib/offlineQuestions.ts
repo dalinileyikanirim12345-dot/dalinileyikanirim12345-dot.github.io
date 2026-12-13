@@ -18,7 +18,7 @@ export function saveOfflineQuestionPack() {
   return pack.length;
 }
 
-export function getOfflineQuestion(subject = "Tümü", topic = "Tümü", difficulty = "Tümü", excludeId?: string): Question {
+export function getOfflineQuestion(subject = "Tümü", topic = "Tümü", difficulty = "Tümü", excludeId?: string, excludeIds: string[] = []): Question {
   let source = questionBank;
   try {
     const saved = localStorage.getItem(PACK_KEY);
@@ -31,9 +31,9 @@ export function getOfflineQuestion(subject = "Tümü", topic = "Tümü", difficu
     (subject === "Tümü" || question.subject === subject) &&
     (topic === "Tümü" || question.topic === topic) &&
     (difficulty === "Tümü" || question.difficulty === difficulty) &&
-    question.id !== excludeId,
+    question.id !== excludeId && !excludeIds.includes(question.id),
   );
-  if (available.length === 0 && excludeId) return getOfflineQuestion(subject, topic, difficulty);
+  if (available.length === 0 && (excludeId || excludeIds.length)) return getOfflineQuestion(subject, topic, difficulty);
   if (available.length === 0) available = questionBank.filter((question) => (subject === "Tümü" || question.subject === subject) && (topic === "Tümü" || question.topic === topic) && (difficulty === "Tümü" || question.difficulty === difficulty));
   return available[Math.floor(Math.random() * available.length)];
 }

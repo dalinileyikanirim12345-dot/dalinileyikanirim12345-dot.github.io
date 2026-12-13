@@ -123,6 +123,11 @@ export default function ModelPicker({ context = "Yapay öğretmen", preferredMod
           })}
         </div>
 
+        <section className="large-models-panel" aria-labelledby="large-models-title">
+          <div><strong id="large-models-title">900 MB üzeri modeller</strong><p>Bu modeller web sürümünde tarayıcı önbelleğine indirilir. Bu depodaki web dağıtımı APK/EXE/ZIP üretmez ve model ağırlıklarını paket içine gömmez.</p></div>
+          <ul>{LOCAL_MODELS.filter((model) => downloadSizeMB(model, backend ?? "webgpu-f16") > 900).map((model) => <li key={model.id}><span>{model.name}</span><b>~{formatMB(downloadSizeMB(model, backend ?? "webgpu-f16"))}</b><small>Web: indirilebilir · Native paket: bu sürümde yok</small></li>)}</ul>
+        </section>
+
         {busy && (
           <div className="model-progress-box" aria-live="polite">
             <div className="model-progress-copy">

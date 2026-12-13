@@ -141,7 +141,7 @@ export default function MegaLearningHub({ onClose }: Props) {
           <div>
             <span className="academy-eyebrow">MEGA AKADEMİ</span>
             <h2>Konu konu öğren</h2>
-            <p>Önce konuyu gözden geçir, örneği incele ve mini testte kendini dene.</p>
+            <p>Şu an 8. sınıf LGS konuları açık. Önce konuyu gözden geçir, örneği incele ve mini testte kendini dene. 7. sınıf içerikleri sonraki sürümde.</p>
           </div>
           <div className="academy-header-tools">
             <ModelPicker context="Mega Akademi" />
