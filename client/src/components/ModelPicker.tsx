@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { LOCAL_MODELS, detectBackend, downloadSizeMB, getLocalAiState, getModel, isModelDownloaded, modelAvailableOn, removeLocalModel, selectLocalModel, subscribeLocalAi, type LocalBackend } from "../lib/localAi";
 
-type Props = { context?: string };
+type Props = { context?: string; preferredModelId?: string; allowedModelIds?: string[] };
 
 function formatMB(mb: number) {
   return mb >= 1000 ? `${(mb / 1000).toFixed(2)} GB` : `${mb} MB`;
@@ -15,10 +15,10 @@ function formatEta(seconds?: number) {
   return seconds >= 60 ? `${Math.ceil(seconds / 60)} dk` : `${seconds} sn`;
 }
 
-export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
+export default function ModelPicker({ context = "Yapay öğretmen", preferredModelId, allowedModelIds }: Props) {
   const [ai, setAi] = useState(getLocalAiState);
   const [open, setOpen] = useState(false);
-  const [candidate, setCandidate] = useState(ai.modelId ?? LOCAL_MODELS.find((model) => model.recommended)!.id);
+  const [candidate, setCandidate] = useState(preferredModelId ?? ai.modelId ?? LOCAL_MODELS.find((model) => model.recommended)!.id);
   const [cached, setCached] = useState<Record<string, boolean>>({});
   const [backend, setBackend] = useState<LocalBackend | null>(null);
   const supported = backend !== null;
@@ -26,7 +26,7 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
   const active = getModel(ai.modelId);
 
   useEffect(() => subscribeLocalAi(setAi), []);
-  useEffect(() => { if (open) detectBackend().then(setBackend); }, [open]);
+  useEffect(() => { if (open) { if (preferredModelId) setCandidate(preferredModelId); void detectBackend().then(setBackend); } }, [open, preferredModelId]);
   useEffect(() => {
     if (backend !== "cpu") return;
     const current = getModel(candidate);
@@ -59,7 +59,8 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
   };
 
   const progress = ai.totalBytes && ai.downloadedBytes !== undefined ? Math.min(100, Math.round((ai.downloadedBytes / ai.totalBytes) * 100)) : 0;
-  const triggerLabel = busy ? `${active?.name ?? "Model"} · %${progress}` : active ? `${active.name}${ai.status === "ready" ? " · hazır" : ""}` : "Yapay zeka seç";
+  const triggerModel = preferredModelId ? getModel(preferredModelId) : active;
+  const triggerLabel = busy ? `${active?.name ?? "Model"} · %${progress}` : triggerModel ? `${triggerModel.name}${ai.modelId === triggerModel.id && ai.status === "ready" ? " · hazır" : ""}` : "Yapay zeka seç";
   const chosen = getModel(candidate)!;
   const chosenSize = downloadSizeMB(chosen, backend ?? "webgpu-f16");
   const candidateLoaded = ai.modelId === candidate && ai.status === "ready";
@@ -87,7 +88,7 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
         {backend === "webgpu-f16" && <p className="model-note">Ekran kartı hızlandırması açık.</p>}
 
         <div className="model-list" role="radiogroup" aria-label="Yapay zeka modelleri">
-          {LOCAL_MODELS.map((model) => {
+          {LOCAL_MODELS.filter((model) => !allowedModelIds || allowedModelIds.includes(model.id)).map((model) => {
             const selected = candidate === model.id;
             const isActive = ai.modelId === model.id;
             const available = backend === null || modelAvailableOn(model, backend);

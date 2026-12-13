@@ -570,6 +570,11 @@ export default function Home() {
             <div className="stat-card stat-green"><div className="stat-icon"><Check size={17} /></div><div><span className="metric-label">TAMAMLANAN GÖREV</span><strong>4 <small>/ 5 görev</small></strong><div className="stat-progress"><span style={{ width: "80%" }} /></div></div><b>%80</b></div>
           </div>
 
+          <section className="qwen-home-card" aria-label="Qwen3 yerel yapay zeka kurulumu">
+            <div className="qwen-home-copy"><span className="section-kicker"><span /> İSTEĞE BAĞLI · CİHAZINDA ÇALIŞIR</span><h2>Yapay Öğretmen, Soru Alanı ve Mega Akademi için Qwen3’ü indir</h2><p>Bir kez indirip tarayıcı önbelleğinde sakla; model hazır olduğunda bu üç alanda internet üzerinden AI isteği göndermeden kullan. WebGPU destekli cihazlarda yaklaşık 335 MB. İndirme sen başlatana kadar başlamaz.</p></div>
+            <ModelPicker context="Qwen3 · ortak yerel AI" preferredModelId="qwen3-0.6b" allowedModelIds={["qwen3-0.6b"]} />
+          </section>
+
           <div className="workspace-grid">
             <section className="chat-panel">
               <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div>
