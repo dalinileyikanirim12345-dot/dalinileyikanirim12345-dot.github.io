@@ -37,7 +37,7 @@ import type { Question } from "../data/questionBank";
 import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import { publicAsset } from "../lib/assets";
-import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, localAiSupported, localChat, selectLocalModel, subscribeLocalAi } from "../lib/localAi";
+import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, isModelDownloaded, localAiSupported, localChat, selectLocalModel, subscribeLocalAi } from "../lib/localAi";
 import ModelPicker from "../components/ModelPicker";
 import DailyRoutines from "../components/DailyRoutines";
 import { isWebDistribution } from "../lib/platform";
@@ -340,9 +340,19 @@ export default function Home() {
 
   useEffect(() => {
     if (!user || aiState.modelId || aiState.status !== "idle" || !localAiSupported()) return;
-    void selectLocalModel("smollm2-360m")
-      .then(() => toast.success("Hafif AI hazır — Öğretmen moduna geçildi."))
-      .catch((error) => toast.info(`Hafif AI otomatik başlatılamadı; istersen model menüsünden yeniden dene. ${error instanceof Error ? error.message : ""}`));
+    let cancelled = false;
+    void isModelDownloaded("smollm2-360m")
+      .then((cached) => {
+        if (!cached || cancelled) return;
+        return selectLocalModel("smollm2-360m");
+      })
+      .then(() => {
+        if (!cancelled && getLocalAiState().modelId === "smollm2-360m") toast.success("Daha önce indirilen hafif AI hazır — yeniden indirilmiyor.");
+      })
+      .catch(() => {
+        if (!cancelled) toast.info("Kayıtlı AI modeli bulunamadı; istersen model menüsünden bir kez indirebilirsin.");
+      });
+    return () => { cancelled = true; };
   }, [user, aiState.modelId, aiState.status]);
 
   useEffect(() => {
