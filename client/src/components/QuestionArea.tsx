@@ -14,6 +14,7 @@ type Feedback = { correct: boolean; title: string; shortText?: string; longText?
 const subjects = ["Tümü", ...Array.from(new Set(questionBank.map((question) => question.subject)))];
 const difficultyOptions = ["Tümü", "Kolay", "Orta", "Zor"] as const;
 const QUESTION_HISTORY_KEY = "neh-question-history-v07";
+const QUESTION_GENERATION_TIMEOUT_MS = 20_000;
 
 function readQuestionHistory() {
   try {
@@ -83,7 +84,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
     return ["Tümü", ...Array.from(new Set(matching.map((item) => item.topic))).sort((a, b) => a.localeCompare(b, "tr"))];
   }, [subject]);
   const canRequestRemote = canRequestOnlineQuestions();
-  const cannotAdvance = loading || explaining || Boolean(question && !feedback);
+  const cannotAdvance = loading || explaining;
 
   useEffect(() => subscribeLocalAi(setAiState), []);
 
@@ -96,7 +97,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
   };
 
   const nextQuestion = async () => {
-    if (loading || explaining || (question && !feedback)) return;
+    if (loading || explaining) return;
     setLoading(true);
     setQuestion(null);
     setSource(null);
@@ -108,7 +109,10 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
 
     if (!offlineMode && typeof navigator !== "undefined" && navigator.onLine && canRequestRemote) {
       try {
-        const remote = await fetchOnlineQuestion(filters, recentQuestions.current.at(-1));
+        const remote = await Promise.race([
+          fetchOnlineQuestion(filters, recentQuestions.current.at(-1)),
+          new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("Canlı soru servisi zaman aşımına uğradı.")), 8_000)),
+        ]);
         remember(remote);
         setQuestion(remote);
         setSource("online");
@@ -144,10 +148,10 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
         const questionSubject = subject === "Tümü" ? "8. sınıf LGS derslerinden bir ders" : subject;
         const questionTopic = topic === "Tümü" ? "müfredata uygun, yeni bir ünite" : topic;
         const questionDifficulty = difficulty === "Tümü" ? "Orta" : difficulty;
-        let local = generatedAsQuestion(await generateLocalQuestion(questionSubject, questionTopic, questionDifficulty, recentQuestions.current));
-        for (let attempt = 0; attempt < 2 && recentQuestions.current.includes(questionFingerprint(local.question)); attempt += 1) {
-          local = generatedAsQuestion(await generateLocalQuestion(questionSubject, questionTopic, questionDifficulty, recentQuestions.current));
-        }
+        const local = generatedAsQuestion(await Promise.race([
+          generateLocalQuestion(questionSubject, questionTopic, questionDifficulty, recentQuestions.current),
+          new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("Cihaz AI soru üretimi zaman aşımına uğradı.")), QUESTION_GENERATION_TIMEOUT_MS)),
+        ]));
         if (recentQuestions.current.includes(questionFingerprint(local.question))) throw new Error("AI aynı soruya benzer bir içerik üretti; soru bankasından farklı bir soru seçildi.");
         remember(local);
         setQuestion(local);

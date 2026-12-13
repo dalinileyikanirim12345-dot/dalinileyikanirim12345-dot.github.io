@@ -464,6 +464,7 @@ export default function Home() {
     let streamId: string | null = null;
     let streamFrame = 0;
     let pendingStreamText = "";
+    let streamActive = true;
 
     try {
       let reply = "";
@@ -480,18 +481,22 @@ export default function Home() {
         const currentStreamId = streamId;
         const waitingMessage: Message = { id: currentStreamId, role: "coach", text: "Yapay Öğretmen düşünüyor…", time: getTime() };
         setMessages((current) => [...current, waitingMessage].slice(-40));
-        reply = await localChat(
-          text,
-          messages.slice(-8).map(({ role, text: content }) => ({ role: role === "coach" ? "assistant" as const : "user" as const, content })),
-          (partial) => {
-            pendingStreamText = partial;
-            if (streamFrame) return;
-            streamFrame = window.requestAnimationFrame(() => {
-              streamFrame = 0;
-              setMessages((current) => current.map((message) => message.id === currentStreamId ? { ...message, text: pendingStreamText } : message));
-            });
-          },
-        );
+        reply = await Promise.race([
+          localChat(
+            text,
+            messages.slice(-8).map(({ role, text: content }) => ({ role: role === "coach" ? "assistant" as const : "user" as const, content })),
+            (partial) => {
+              if (!streamActive) return;
+              pendingStreamText = partial;
+              if (streamFrame) return;
+              streamFrame = window.requestAnimationFrame(() => {
+                streamFrame = 0;
+                setMessages((current) => current.map((message) => message.id === currentStreamId ? { ...message, text: pendingStreamText } : message));
+              });
+            },
+          ),
+          new Promise<string>((_, reject) => window.setTimeout(() => { streamActive = false; reject(new Error("Yerel AI yanıtı yavaşladı; hızlı koç yanıtına geçildi.")); }, 12_000)),
+        ]);
       }
       const coachMessage: Message = {
         id: streamId ?? crypto.randomUUID(),
