@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../../lib/safeStorage";
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { TRPCClientError } from "@trpc/client";
@@ -51,7 +52,7 @@ export function useAuth(options?: UseAuthOptions) {
   }, [logoutMutation, utils]);
 
   const state = useMemo(() => {
-    localStorage.setItem(
+    safeSetLocalStorage(
       "manus-runtime-user-info",
       JSON.stringify(meQuery.data)
     );

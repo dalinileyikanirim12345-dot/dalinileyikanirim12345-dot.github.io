@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "./safeStorage";
 import { questionBank, type Question } from "../data/questionBank";
 
 const PACK_KEY = "neh-offline-question-pack-v3";
@@ -5,7 +6,7 @@ export const OFFLINE_PACK_SIZE = 200;
 
 export function hasOfflineQuestionPack() {
   try {
-    const saved = localStorage.getItem(PACK_KEY);
+    const saved = safeGetLocalStorage(PACK_KEY);
     return Boolean(saved && (JSON.parse(saved) as Question[]).length >= OFFLINE_PACK_SIZE);
   } catch {
     return false;
@@ -14,14 +15,14 @@ export function hasOfflineQuestionPack() {
 
 export function saveOfflineQuestionPack() {
   const pack = Array.from({ length: OFFLINE_PACK_SIZE }, (_, index) => questionBank[Math.floor(index * questionBank.length / OFFLINE_PACK_SIZE)]);
-  localStorage.setItem(PACK_KEY, JSON.stringify(pack));
+  safeSetLocalStorage(PACK_KEY, JSON.stringify(pack));
   return pack.length;
 }
 
 export function getOfflineQuestion(subject = "Tümü", topic = "Tümü", difficulty = "Tümü", excludeId?: string, excludeIds: string[] = []): Question {
   let source = questionBank;
   try {
-    const saved = localStorage.getItem(PACK_KEY);
+    const saved = safeGetLocalStorage(PACK_KEY);
     if (saved) {
       const parsed = JSON.parse(saved) as Question[];
       if (parsed.length >= OFFLINE_PACK_SIZE) source = parsed;

@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Award, Copy, ExternalLink, Share2, Star, Trophy } from "lucide-react";
 import { toast } from "sonner";
@@ -43,7 +44,7 @@ function WebAdSenseArea() {
 
 function readState(storageKey: string): CommunityState {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || "null") as Partial<CommunityState> | null;
+    const saved = JSON.parse(safeGetLocalStorage(storageKey) || "null") as Partial<CommunityState> | null;
     return {
       points: Math.max(0, Number(saved?.points) || 0),
       shared: Boolean(saved?.shared),
@@ -122,7 +123,7 @@ export default function CommunityPromotion() {
   const save = (next: CommunityState) => {
     setState(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      safeSetLocalStorage(storageKey, JSON.stringify(next));
     } catch {
       toast.error("Puan durumu bu tarayıcıda saklanamadı.");
     }

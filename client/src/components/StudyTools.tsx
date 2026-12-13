@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock3, RotateCcw, Target, X } from "lucide-react";
 import { toast } from "sonner";
@@ -11,7 +12,7 @@ export default function StudyTools({ onClose }: StudyToolsProps) {
   const [duration, setDuration] = useState(25);
   const [seconds, setSeconds] = useState(25 * 60);
   const [running, setRunning] = useState(false);
-  const [tasks, setTasks] = useState<string[]>(() => JSON.parse(localStorage.getItem("lgskoc-tasks") || "[]"));
+  const [tasks, setTasks] = useState<string[]>(() => JSON.parse(safeGetLocalStorage("lgskoc-tasks") || "[]"));
   const [task, setTask] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>(() => subjectNames.map((name, index) => ({ name, max: index < 3 ? 20 : 10, correct: 0, wrong: 0 })));
 
@@ -28,7 +29,7 @@ export default function StudyTools({ onClose }: StudyToolsProps) {
     return () => window.clearInterval(timer);
   }, [running]);
 
-  useEffect(() => localStorage.setItem("lgskoc-tasks", JSON.stringify(tasks)), [tasks]);
+  useEffect(() => { safeSetLocalStorage("lgskoc-tasks", JSON.stringify(tasks)); }, [tasks]);
 
   const formattedTime = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   const totals = useMemo(() => subjects.reduce((sum, subject) => ({ correct: sum.correct + subject.correct, wrong: sum.wrong + subject.wrong }), { correct: 0, wrong: 0 }), [subjects]);

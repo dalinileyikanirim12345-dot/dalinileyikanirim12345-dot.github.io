@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { questionBank, type Question } from "../data/questionBank";
@@ -51,7 +52,7 @@ const topicSummaries: Record<string, string> = {
 
 function readProgress(): string[] {
   try {
-    const value = window.localStorage.getItem(PROGRESS_KEY);
+    const value = safeGetLocalStorage(PROGRESS_KEY);
     const parsed: unknown = value ? JSON.parse(value) : [];
     return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
   } catch {
@@ -116,7 +117,7 @@ export default function MegaLearningHub({ onClose }: Props) {
         const next = [...completed, key];
         setCompleted(next);
         try {
-          window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
+          safeSetLocalStorage(PROGRESS_KEY, JSON.stringify(next));
         } catch {
           // Progress remains available for this session if storage is unavailable.
         }

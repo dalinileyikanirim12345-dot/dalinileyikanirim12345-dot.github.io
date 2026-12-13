@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Check, Download, Loader2, Sparkles } from "lucide-react";
 import { questionBank, type Question } from "../data/questionBank";
@@ -16,7 +17,7 @@ const QUESTION_HISTORY_KEY = "neh-question-history-v07";
 
 function readQuestionHistory() {
   try {
-    const saved = JSON.parse(localStorage.getItem(QUESTION_HISTORY_KEY) || "{}") as { ids?: unknown; texts?: unknown };
+    const saved = JSON.parse(safeGetLocalStorage(QUESTION_HISTORY_KEY) || "{}") as { ids?: unknown; texts?: unknown };
     return {
       ids: Array.isArray(saved.ids) ? saved.ids.filter((item): item is string => typeof item === "string").slice(-200) : [],
       texts: Array.isArray(saved.texts) ? saved.texts.filter((item): item is string => typeof item === "string").slice(-200) : [],
@@ -90,7 +91,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
     const fingerprint = questionFingerprint(item.question);
     recentQuestions.current = [...recentQuestions.current, fingerprint].slice(-200);
     recentQuestionIds.current = [...recentQuestionIds.current.filter((id) => id !== item.id), item.id].slice(-200);
-    try { localStorage.setItem(QUESTION_HISTORY_KEY, JSON.stringify({ ids: recentQuestionIds.current, texts: recentQuestions.current })); } catch { /* keep in-memory history for this visit */ }
+    try { safeSetLocalStorage(QUESTION_HISTORY_KEY, JSON.stringify({ ids: recentQuestionIds.current, texts: recentQuestions.current })); } catch { /* keep in-memory history for this visit */ }
     lastQuestionId.current = item.id;
   };
 

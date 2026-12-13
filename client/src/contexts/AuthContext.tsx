@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { browserLocalPersistence, indexedDBLocalPersistence, onAuthStateChanged, setPersistence, signOut, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -10,7 +11,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [offlineGuest, setOfflineGuest] = useState(() => {
-    try { return localStorage.getItem("neh-offline-guest") === "true"; } catch { return false; }
+    try { return safeGetLocalStorage("neh-offline-guest") === "true"; } catch { return false; }
   });
 
   useEffect(() => {
@@ -23,7 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (disposed) return;
         unsubscribe = onAuthStateChanged(auth, (nextUser) => {
           if (nextUser) {
-            try { localStorage.removeItem("neh-offline-guest"); } catch { /* Storage may be unavailable. */ }
+            try { safeRemoveLocalStorage("neh-offline-guest"); } catch { /* Storage may be unavailable. */ }
             setOfflineGuest(false);
             void ensureLeaderboardProfile(nextUser).catch(() => undefined);
           }
@@ -38,11 +39,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const enterOfflineGuest = useCallback(() => {
-    try { localStorage.setItem("neh-offline-guest", "true"); } catch { /* Current session can still enter guest mode. */ }
+    try { safeSetLocalStorage("neh-offline-guest", "true"); } catch { /* Current session can still enter guest mode. */ }
     setOfflineGuest(true);
   }, []);
   const logout = useCallback(async () => {
-    try { localStorage.removeItem("neh-offline-guest"); } catch { /* Sign-out should still proceed. */ }
+    try { safeRemoveLocalStorage("neh-offline-guest"); } catch { /* Sign-out should still proceed. */ }
     setOfflineGuest(false);
     await signOut(auth);
   }, []);

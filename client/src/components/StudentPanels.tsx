@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useState, type FormEvent } from "react";
 import { BarChart3, Check, Target, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -14,7 +15,7 @@ const emptyScores = () => Object.fromEntries(subjects.map((subject) => [subject,
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
-    const value = localStorage.getItem(key);
+    const value = safeGetLocalStorage(key);
     return value ? { ...fallback, ...JSON.parse(value) } : fallback;
   } catch {
     return fallback;
@@ -31,7 +32,7 @@ const net = (exam: Exam) => subjects.reduce((sum, subject) => sum + exam.correct
 export default function StudentPanels({ page, onClose }: StudentPanelsProps) {
   const [goals, setGoals] = useState<Goals>(() => readStorage("neh-student-goals", defaultGoals));
   const [exams, setExams] = useState<Exam[]>(() => {
-    try { return JSON.parse(localStorage.getItem("neh-trial-exams") || "[]") as Exam[]; } catch { return []; }
+    try { return JSON.parse(safeGetLocalStorage("neh-trial-exams") || "[]") as Exam[]; } catch { return []; }
   });
   const [date, setDate] = useState(today);
   const [correct, setCorrect] = useState<Record<Subject, number>>(emptyScores);
@@ -39,7 +40,7 @@ export default function StudentPanels({ page, onClose }: StudentPanelsProps) {
 
   const saveGoals = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    localStorage.setItem("neh-student-goals", JSON.stringify(goals));
+    safeSetLocalStorage("neh-student-goals", JSON.stringify(goals));
     window.dispatchEvent(new Event("neh-goals-updated"));
     toast.success("Hedeflerin bu tarayıcıya kaydedildi.");
   };
@@ -48,7 +49,7 @@ export default function StudentPanels({ page, onClose }: StudentPanelsProps) {
     const exam = { id: crypto.randomUUID(), date, correct, wrong };
     const next = [exam, ...exams].sort((a, b) => b.date.localeCompare(a.date));
     setExams(next);
-    localStorage.setItem("neh-trial-exams", JSON.stringify(next));
+    safeSetLocalStorage("neh-trial-exams", JSON.stringify(next));
     setCorrect(emptyScores());
     setWrong(emptyScores());
     toast.success("Deneme sonucunuz kaydedildi.");
@@ -56,7 +57,7 @@ export default function StudentPanels({ page, onClose }: StudentPanelsProps) {
   const removeExam = (id: string) => {
     const next = exams.filter((exam) => exam.id !== id);
     setExams(next);
-    localStorage.setItem("neh-trial-exams", JSON.stringify(next));
+    safeSetLocalStorage("neh-trial-exams", JSON.stringify(next));
   };
 
   return <div className="tools-overlay student-panel-overlay" role="dialog" aria-modal="true" aria-label={page}>

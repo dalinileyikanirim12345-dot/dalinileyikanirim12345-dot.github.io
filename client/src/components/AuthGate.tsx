@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createUserWithEmailAndPassword, GoogleAuthProvider, RecaptchaVerifier, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPhoneNumber, signInWithPopup, updateProfile, type ConfirmationResult, type UserCredential } from "firebase/auth";
 import { ArrowRight, BookOpenCheck, Check, ChevronLeft, ChevronRight, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Phone, ShieldCheck, Sparkles, UserRound } from "lucide-react";
@@ -109,8 +110,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const storeNameParts = (givenName: string, familyName: string) => {
     try {
-      localStorage.setItem("oh-profile-name", givenName);
-      localStorage.setItem("oh-profile-last-name", familyName);
+      safeSetLocalStorage("oh-profile-name", givenName);
+      safeSetLocalStorage("oh-profile-last-name", familyName);
     } catch { /* Firebase profile remains the source of truth. */ }
   };
 
@@ -211,20 +212,20 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         let previousFirstName: string | null = null;
         let previousLastName: string | null = null;
         try {
-          previousFirstName = localStorage.getItem("oh-profile-name");
-          previousLastName = localStorage.getItem("oh-profile-last-name");
-          localStorage.setItem("oh-profile-name", givenName);
-          localStorage.setItem("oh-profile-last-name", familyName);
+          previousFirstName = safeGetLocalStorage("oh-profile-name");
+          previousLastName = safeGetLocalStorage("oh-profile-last-name");
+          safeSetLocalStorage("oh-profile-name", givenName);
+          safeSetLocalStorage("oh-profile-last-name", familyName);
         } catch { /* Firebase profile remains the source of truth. */ }
         let credential: UserCredential;
         try {
           credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         } catch (reason) {
           try {
-            if (previousFirstName === null) localStorage.removeItem("oh-profile-name");
-            else localStorage.setItem("oh-profile-name", previousFirstName);
-            if (previousLastName === null) localStorage.removeItem("oh-profile-last-name");
-            else localStorage.setItem("oh-profile-last-name", previousLastName);
+            if (previousFirstName === null) safeRemoveLocalStorage("oh-profile-name");
+            else safeSetLocalStorage("oh-profile-name", previousFirstName);
+            if (previousLastName === null) safeRemoveLocalStorage("oh-profile-last-name");
+            else safeSetLocalStorage("oh-profile-last-name", previousLastName);
           } catch { /* Storage may be unavailable. */ }
           throw reason;
         }

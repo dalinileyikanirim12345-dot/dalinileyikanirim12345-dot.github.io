@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Check, Plus, RotateCcw, X } from "lucide-react";
 
@@ -15,7 +16,7 @@ type Props = { onProgress?: (completed: number, total: number, percent: number) 
 
 function readRoutines(): Routine[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    const parsed: unknown = JSON.parse(safeGetLocalStorage(STORAGE_KEY) || "null");
     if (!Array.isArray(parsed)) return DEFAULTS;
     const today = localDateKey();
     const saved = parsed as { date?: unknown; items?: unknown }[];
@@ -29,7 +30,7 @@ function readRoutines(): Routine[] {
 
 function saveRoutines(items: Routine[]) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([{ date: localDateKey(), items }]));
+    safeSetLocalStorage(STORAGE_KEY, JSON.stringify([{ date: localDateKey(), items }]));
   } catch {
     // Keep the checklist usable for the current session when storage is unavailable.
   }

@@ -1,3 +1,4 @@
+import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useEffect, useMemo, useState } from "react";
 import {
   Accessibility,
@@ -38,13 +39,13 @@ export default function Final20Panel({ onClose, onPrompt }: Props) {
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [remaining, setRemaining] = useState(0);
-  const [goal, setGoal] = useState(() => localStorage.getItem("oh-final20-goal") || "Bugün 40 soru");
-  const [mood, setMood] = useState(() => localStorage.getItem("oh-final20-mood") || "Hazırım");
-  const [mistake, setMistake] = useState(() => localStorage.getItem("oh-final20-mistake") || "Dikkat hatası");
-  const [largeText, setLargeText] = useState(() => localStorage.getItem("oh-final20-large-text") === "true");
-  const [notifications, setNotifications] = useState(() => localStorage.getItem("oh-final20-notifications") !== "false");
+  const [goal, setGoal] = useState(() => safeGetLocalStorage("oh-final20-goal") || "Bugün 40 soru");
+  const [mood, setMood] = useState(() => safeGetLocalStorage("oh-final20-mood") || "Hazırım");
+  const [mistake, setMistake] = useState(() => safeGetLocalStorage("oh-final20-mistake") || "Dikkat hatası");
+  const [largeText, setLargeText] = useState(() => safeGetLocalStorage("oh-final20-large-text") === "true");
+  const [notifications, setNotifications] = useState(() => safeGetLocalStorage("oh-final20-notifications") !== "false");
   const [journal, setJournal] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(storageKey) || "[]"); } catch { return []; }
+    try { return JSON.parse(safeGetLocalStorage(storageKey) || "[]"); } catch { return []; }
   });
 
   useEffect(() => {
@@ -62,12 +63,12 @@ export default function Final20Panel({ onClose, onPrompt }: Props) {
   }, [remaining]);
 
   useEffect(() => {
-    localStorage.setItem("oh-final20-goal", goal);
-    localStorage.setItem("oh-final20-mood", mood);
-    localStorage.setItem("oh-final20-mistake", mistake);
-    localStorage.setItem("oh-final20-large-text", String(largeText));
-    localStorage.setItem("oh-final20-notifications", String(notifications));
-    localStorage.setItem(storageKey, JSON.stringify(journal.slice(0, 20)));
+    safeSetLocalStorage("oh-final20-goal", goal);
+    safeSetLocalStorage("oh-final20-mood", mood);
+    safeSetLocalStorage("oh-final20-mistake", mistake);
+    safeSetLocalStorage("oh-final20-large-text", String(largeText));
+    safeSetLocalStorage("oh-final20-notifications", String(notifications));
+    safeSetLocalStorage(storageKey, JSON.stringify(journal.slice(0, 20)));
     document.documentElement.classList.toggle("accessibility-large", largeText);
   }, [goal, mood, mistake, largeText, notifications, journal]);
 
