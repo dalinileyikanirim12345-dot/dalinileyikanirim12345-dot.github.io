@@ -1,20 +1,11 @@
-import { safeGetLocalStorage, safeSetLocalStorage, safeRemoveLocalStorage } from "../lib/safeStorage";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { createUserWithEmailAndPassword, GoogleAuthProvider, RecaptchaVerifier, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPhoneNumber, signInWithPopup, updateProfile, type ConfirmationResult, type UserCredential } from "firebase/auth";
-import { ArrowRight, BookOpenCheck, Check, ChevronLeft, ChevronRight, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Phone, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { createUserWithEmailAndPassword, GoogleAuthProvider, RecaptchaVerifier, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPhoneNumber, signInWithPopup, signInWithRedirect, updateProfile, type ConfirmationResult, type UserCredential } from "firebase/auth";
+import { ArrowRight, BookOpenCheck, Check, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Phone, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { isWebDistribution } from "../lib/platform";
 
 type AuthMode = "login" | "signup";
-
-const showcaseSlides = [
-  { kicker: "LGS ÇALIŞMA ALANIN", title: "Her gün küçük bir adım.", highlight: "Büyük bir ilerleme.", description: "Planını kur, hedefini takip et ve takıldığın soruları kişisel çalışma koçunla çöz." },
-  { kicker: "MEGA AKADEMİ", title: "Konuyu öğren.", highlight: "Örneği çöz.", description: "Ders akışında konu özeti, çözümlü örnek ve hazır olduğunda açılan mini testlerle ilerle." },
-  { kicker: "YAPAY ÖĞRETMEN 0.5", title: "Kendi cihazında çalışan", highlight: "AI çalışma koçu.", description: "Webde ilk kullanımda yaklaşık 343 MB model indirilir; tamamlanınca desteklenen cihazlarda çevrimdışı kullanılabilir." },
-  { kicker: "SORU ALANI", title: "Filtrele, düşün,", highlight: "çözümü adım adım gör.", description: "Ders, ünite ve zorluk seç; doğru yanıtta kısa ipucu, yanlış yanıtta ayrıntılı çözüm al." },
-  { kicker: "UYGULAMA SÜRÜMLERİ", title: "Daha kapsamlı deneyim", highlight: "APK veya EXE ile.", description: "Web sürümünün yanında GitHub’daki Android ve Windows paketlerini, sürüm notlarıyla birlikte incele." },
-] as const;
 
 function toE164PhoneNumber(value: string) {
   const trimmed = value.trim();
@@ -57,7 +48,6 @@ function messageForAuthError(error: unknown) {
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const { user, loading, offlineGuest, enterOfflineGuest } = useAuth();
-  const slides = isWebDistribution() ? showcaseSlides : showcaseSlides.slice(0, 4);
   const [mode, setMode] = useState<AuthMode>("login");
   const [authMethod, setAuthMethod] = useState<"email" | "phone">("email");
   const [firstName, setFirstName] = useState("");
@@ -72,7 +62,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [showcaseSlide, setShowcaseSlide] = useState(0);
   const recaptchaMountRef = useRef<HTMLDivElement>(null);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const emailCaptchaMountRef = useRef<HTMLDivElement>(null);
@@ -82,11 +71,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     recaptchaVerifierRef.current?.clear();
     emailCaptchaVerifierRef.current?.clear();
   }, []);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setShowcaseSlide((current) => (current + 1) % slides.length), 7500);
-    return () => window.clearInterval(timer);
-  }, [slides.length]);
 
   useEffect(() => {
     const mount = emailCaptchaMountRef.current;
@@ -110,8 +94,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const storeNameParts = (givenName: string, familyName: string) => {
     try {
-      safeSetLocalStorage("oh-profile-name", givenName);
-      safeSetLocalStorage("oh-profile-last-name", familyName);
+      localStorage.setItem("oh-profile-name", givenName);
+      localStorage.setItem("oh-profile-last-name", familyName);
     } catch { /* Firebase profile remains the source of truth. */ }
   };
 
@@ -193,10 +177,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       setError("Lütfen adını ve soyadını yaz.");
       return;
     }
-    if (authMethod === "email" && !humanVerified) {
-      setError("Devam etmek için Google reCAPTCHA robot kontrolünü tamamla.");
-      return;
-    }
     if (authMethod === "phone") {
       if (confirmationResult) await verifyPhoneCode();
       else await requestPhoneCode();
@@ -212,20 +192,20 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         let previousFirstName: string | null = null;
         let previousLastName: string | null = null;
         try {
-          previousFirstName = safeGetLocalStorage("oh-profile-name");
-          previousLastName = safeGetLocalStorage("oh-profile-last-name");
-          safeSetLocalStorage("oh-profile-name", givenName);
-          safeSetLocalStorage("oh-profile-last-name", familyName);
+          previousFirstName = localStorage.getItem("oh-profile-name");
+          previousLastName = localStorage.getItem("oh-profile-last-name");
+          localStorage.setItem("oh-profile-name", givenName);
+          localStorage.setItem("oh-profile-last-name", familyName);
         } catch { /* Firebase profile remains the source of truth. */ }
         let credential: UserCredential;
         try {
           credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         } catch (reason) {
           try {
-            if (previousFirstName === null) safeRemoveLocalStorage("oh-profile-name");
-            else safeSetLocalStorage("oh-profile-name", previousFirstName);
-            if (previousLastName === null) safeRemoveLocalStorage("oh-profile-last-name");
-            else safeSetLocalStorage("oh-profile-last-name", previousLastName);
+            if (previousFirstName === null) localStorage.removeItem("oh-profile-name");
+            else localStorage.setItem("oh-profile-name", previousFirstName);
+            if (previousLastName === null) localStorage.removeItem("oh-profile-last-name");
+            else localStorage.setItem("oh-profile-last-name", previousLastName);
           } catch { /* Storage may be unavailable. */ }
           throw reason;
         }
@@ -240,10 +220,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = async () => {
     if (busy) return;
-    if (authMethod === "email" && !humanVerified) {
-      setError("Google ile devam etmeden önce reCAPTCHA robot kontrolünü tamamla.");
-      return;
-    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -254,7 +230,17 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         storeNameParts(givenName, rest.join(" "));
       }
     } catch (reason) {
-      setError(messageForAuthError(reason));
+      const code = typeof reason === "object" && reason !== null && "code" in reason ? String(reason.code) : "";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        try {
+          await signInWithRedirect(auth, new GoogleAuthProvider());
+          return;
+        } catch (redirectReason) {
+          setError(messageForAuthError(redirectReason));
+        }
+      } else {
+        setError(messageForAuthError(reason));
+      }
     } finally {
       setBusy(false);
     }
@@ -263,10 +249,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const resetPassword = async () => {
     setError("");
     setNotice("");
-    if (!humanVerified) {
-      setError("Şifre sıfırlama için Google reCAPTCHA robot kontrolünü tamamla.");
-      return;
-    }
     if (!email.trim()) {
       setError("Önce e-posta adresini yaz, sonra şifre sıfırlama bağlantısını iste.");
       return;
@@ -309,9 +291,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       <section className="auth-showcase" aria-label="Öğrenci Hayatı hakkında">
         <div className="auth-brand"><span className="auth-brand-icon"><Sparkles size={19} /></span><span>ÖĞRENCİ HAYATI <b>/ NEH</b></span></div>
         <div className="auth-showcase-copy">
-          <span className="auth-kicker"><span /> {slides[showcaseSlide].kicker}</span>
-          <h1 aria-live="polite">{slides[showcaseSlide].title}<br /><em>{slides[showcaseSlide].highlight}</em></h1>
-          <p>{slides[showcaseSlide].description}</p>
+          <span className="auth-kicker"><span /> LGS ÇALIŞMA ALANIN</span>
+          <h1>Her gün küçük bir adım.<br /><em>Büyük bir ilerleme.</em></h1>
+          <p>Planını kur, hedefini takip et ve takıldığın soruları kişisel çalışma koçunla çöz.</p>
         </div>
         <div className="auth-preview" aria-hidden="true">
           <div className="auth-preview-top"><span><BookOpenCheck size={16} /> BUGÜNÜN PLANI</span><span className="auth-preview-live"><i /> HAZIR</span></div>
@@ -319,11 +301,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           <div className="auth-progress-track"><i /></div>
           <div className="auth-progress-meta"><span>Bugün başlayabilirsin</span><span>%0</span></div>
           <div className="auth-preview-bottom"><span><Check size={14} /> Kendi hızında çalış</span><span><Check size={14} /> İlerlemeni kaydet</span></div>
-        </div>
-        <div className="auth-carousel-controls" role="group" aria-label="Tanıtım slaytları">
-          <button type="button" aria-label="Önceki tanıtım slaytı" onClick={() => setShowcaseSlide((current) => (current + showcaseSlides.length - 1) % showcaseSlides.length)}><ChevronLeft size={16} /></button>
-          <div className="auth-carousel-dots">{slides.map((slide, index) => <button key={slide.kicker} type="button" className={`auth-carousel-dot ${showcaseSlide === index ? "active" : ""}`} aria-label={`${index + 1}. tanıtım slaytı: ${slide.kicker}`} aria-current={showcaseSlide === index ? "true" : undefined} onClick={() => setShowcaseSlide(index)} />)}</div>
-          <button type="button" aria-label="Sonraki tanıtım slaytı" onClick={() => setShowcaseSlide((current) => (current + 1) % slides.length)}><ChevronRight size={16} /></button>
         </div>
         <p className="auth-showcase-foot"><LockKeyhole size={14} /> Hesabın Firebase ile güvenli biçimde korunur.</p>
         <div className="auth-orbit auth-orbit-one" /><div className="auth-orbit auth-orbit-two" />
