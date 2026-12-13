@@ -78,6 +78,7 @@ const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
 const bundledModel = Boolean(import.meta.env.VITE_BUNDLED_MODEL_URL);
 const localModelName = "Yapay Öğretmen 0.5";
 const localModelDownloadHint = bundledModel ? "paketli uygulamada Yapay Öğretmen 0.5 cihazla birlikte gelir" : "yapay zeka için soldaki menüden Qwen3 veya başka bir model seçip indirebilirsin";
+const CHAT_MEMORY_TTL_MS = 60 * 60 * 1000;
 
 const gifCatalog = [
   { id: "laugh", title: "Kahkaha", label: "HAHA TAM BENLİK", tone: "yellow", tags: "kahkaha gülmek komik", src: publicAsset("gifs/laughing-cat.gif") },
@@ -287,6 +288,7 @@ export default function Home() {
   const [studentPanel, setStudentPanel] = useState<"Hedefim" | "Deneme analizleri" | null>(null);
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const questionRequestRef = useRef(0);
   const availableTopics = (subjectFilter === "Tümü" ? Object.values(topicCatalog).flat() : topicCatalog[subjectFilter] ?? []).sort((a, b) => a.localeCompare(b, "tr"));
   const profileFullName = user?.displayName?.trim() || [profileName, profileLastName].filter(Boolean).join(" ");
   const dailyProgress = Math.min(100, Math.round((questionsSolved / dailyGoal) * 100));
@@ -303,13 +305,13 @@ export default function Home() {
       let changed = false;
       const now = Date.now();
       const next = current.map((message) => {
-        if (message.expiresAt) return message;
+        if (message.expiresAt || isSending || message.id === streamingMessageId) return message;
         changed = true;
-        return { ...message, expiresAt: now + 30_000 };
+        return { ...message, expiresAt: now + CHAT_MEMORY_TTL_MS };
       });
       return changed ? next : current;
     });
-  }, [messages]);
+  }, [messages, isSending, streamingMessageId]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setMemoryNow(Date.now()), 1000);
@@ -324,12 +326,13 @@ export default function Home() {
   }, [chatFullscreen]);
 
   useEffect(() => {
+    if (isSending || streamingMessageId) return;
     if (!messages.some((message) => message.expiresAt && message.expiresAt <= memoryNow)) return;
     setMessages((current) => removeExpiredMessages(current, Date.now()));
-    setMemoryNotice("30 sn bellek süresi doldu; sohbet temizlendi.");
+    setMemoryNotice("1 saatlik geçici bellek süresi doldu; sohbet temizlendi.");
     if (memoryNoticeTimer.current !== null) window.clearTimeout(memoryNoticeTimer.current);
     memoryNoticeTimer.current = window.setTimeout(() => setMemoryNotice(""), 4000);
-  }, [memoryNow, messages]);
+  }, [memoryNow, messages, isSending, streamingMessageId]);
 
   useEffect(() => () => {
     if (memoryNoticeTimer.current !== null) window.clearTimeout(memoryNoticeTimer.current);
@@ -394,22 +397,29 @@ export default function Home() {
   };
 
   const pickQuestion = async (subject = subjectFilter, topic = topicFilter, difficulty = difficultyFilter) => {
+    const requestId = ++questionRequestRef.current;
+    const previousQuestionId = currentQuestion?.id;
     setIsQuestionLoading(true);
-    setCurrentQuestion(null);
     setSelectedChoice(null);
     try {
       if (offlineMode || !navigator.onLine) {
-        const question = getOfflineQuestion(subject, topic, difficulty, currentQuestion?.id);
-        setCurrentQuestion(question);
+        const question = getOfflineQuestion(subject, topic, difficulty, previousQuestionId);
+        if (requestId === questionRequestRef.current) setCurrentQuestion(question);
         return;
       }
-      const question = await generateLocalQuestion(subject === "Tümü" ? "LGS derslerinden bir ders" : subject, topic === "Tümü" ? "müfredata uygun bir ünite" : topic, difficulty === "Tümü" ? "Orta" : difficulty) as Question;
-      setCurrentQuestion(question);
+      const recentQuestions = [currentQuestion?.question].filter((value): value is string => Boolean(value));
+      const question = await Promise.race([
+        generateLocalQuestion(subject === "Tümü" ? "LGS derslerinden bir ders" : subject, topic === "Tümü" ? "müfredata uygun bir ünite" : topic, difficulty === "Tümü" ? "Orta" : difficulty, recentQuestions) as Promise<Question>,
+        new Promise<Question>((_, reject) => window.setTimeout(() => reject(new Error("AI soru üretimi zaman aşımına uğradı.")), 45_000)),
+      ]);
+      if (requestId === questionRequestRef.current) setCurrentQuestion(question);
     } catch (error) {
-      setCurrentQuestion(getOfflineQuestion(subject, topic, difficulty, currentQuestion?.id));
-      toast.info(`Yerel soru bankası kullanılıyor. ${error instanceof Error ? error.message : "AI modeli şu anda kullanılamıyor."}`);
+      if (requestId === questionRequestRef.current) {
+        setCurrentQuestion(getOfflineQuestion(subject, topic, difficulty, previousQuestionId));
+        toast.info(`Hazır soru bankası kullanılıyor. ${error instanceof Error ? error.message : "AI modeli şu anda kullanılamıyor."}`);
+      }
     } finally {
-      setIsQuestionLoading(false);
+      if (requestId === questionRequestRef.current) setIsQuestionLoading(false);
     }
   };
 
@@ -450,8 +460,6 @@ export default function Home() {
       if (sentMode === "image") {
         throw new Error("Bu sürümde sohbet ve soru üretimi cihazında çalışır. Yerel görsel modeli uygulamaya ekli olmadığı için görsel üretimi kapalıdır.");
       } else if (sentMode === "gif" || sentMode === "video") {
-        reply = fallbackReply(text, sentMode);
-      } else if ((aiState.status === "downloading" || aiState.status === "preparing") && sentMode !== "solve") {
         reply = fallbackReply(text, sentMode);
       } else if (sentMode === "solve" && (offlineMode || !navigator.onLine || aiState.status === "downloading" || aiState.status === "preparing")) {
         const correct = selectedChoice === currentQuestion?.answer;
@@ -644,7 +652,7 @@ export default function Home() {
 
           <div className="workspace-grid">
             <section className={`chat-panel${chatFullscreen ? " chat-panel-fullscreen" : ""}`}>
-              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5 · 30 SN GEÇİCİ BELLEK</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><div className="panel-head-actions"><button className="more-button" type="button" onClick={() => setChatFullscreen((value) => !value)} aria-label={chatFullscreen ? "Tam ekrandan çık" : "Sohbeti tam ekranda aç"} title={chatFullscreen ? "Tam ekrandan çık (Esc)" : "Tam ekran sohbet"}>{chatFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div></div>
+              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5 · 1 SAAT GEÇİCİ BELLEK</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><div className="panel-head-actions"><button className="more-button" type="button" onClick={() => setChatFullscreen((value) => !value)} aria-label={chatFullscreen ? "Tam ekrandan çık" : "Sohbeti tam ekranda aç"} title={chatFullscreen ? "Tam ekrandan çık (Esc)" : "Tam ekran sohbet"}>{chatFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div></div>
               <div className="chat-feed">
                 <div className="day-divider"><span>BUGÜN, {getTodayLabel()}</span></div>
                 {memoryNotice && <div className="memory-expired-notice" role="status" aria-live="polite">{memoryNotice}</div>}
@@ -718,7 +726,7 @@ export default function Home() {
           </div>
         </section>}
         {isWebDistribution() && <Suspense fallback={null}><CommunityPromotion /></Suspense>}
-        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH v0.7 <span className="footer-separator">/</span> 8. sınıf LGS • Qwen3 isteğe bağlı • sohbet belleği 30 sn</span></footer>
+        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH v0.7 <span className="footer-separator">/</span> 8. sınıf LGS • Qwen3 isteğe bağlı • sohbet belleği 1 saat</span></footer>
       </main>
       <Suspense fallback={<div className="lazy-panel-loading" role="status">Bölüm açılıyor…</div>}>
         {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
