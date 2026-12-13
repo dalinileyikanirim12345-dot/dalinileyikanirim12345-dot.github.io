@@ -191,7 +191,7 @@ async function createWebGpuRunner(model: LocalModel, backend: LocalBackend, tota
   return {
     async complete(messages, options) {
       const extra = model.supportsThinkingToggle ? { extra_body: { enable_thinking: false } } : {};
-      const common = { messages: messages as ChatCompletionMessageParam[], max_tokens: options.maxTokens ?? 700, temperature: options.temperature ?? 0.6, ...extra, ...(options.json ? { response_format: { type: "json_object" as const } } : {}) };
+      const common = { messages: messages as ChatCompletionMessageParam[], max_tokens: options.maxTokens ?? 300, temperature: options.temperature ?? 0.6, ...extra, ...(options.json ? { response_format: { type: "json_object" as const } } : {}) };
       if (!options.onText) {
         const result = await engine.chat.completions.create({ ...common, stream: false });
         return stripThinking(result.choices[0]?.message?.content ?? "");
@@ -240,7 +240,7 @@ async function createCpuRunner(model: LocalModel, totalBytes: number): Promise<R
       const id = crypto.randomUUID();
       return new Promise<string>((resolve, reject) => {
         pending.set(id, { resolve, reject, onText: options.onText });
-        worker.postMessage({ type: "generate", id, messages, maxTokens: Math.min(options.maxTokens ?? 500, 500), temperature: options.temperature ?? 0.6 });
+        worker.postMessage({ type: "generate", id, messages, maxTokens: Math.min(options.maxTokens ?? 300, 300), temperature: options.temperature ?? 0.6 });
       });
     },
     async unload() { worker.terminate(); pending.forEach((job) => job.reject(new Error("Model kapatıldı."))); pending.clear(); },
@@ -301,7 +301,7 @@ async function complete(messages: ChatMessage[], options: CompleteOptions = {}) 
 }
 
 export async function localChat(message: string, history: Array<{ role: "user" | "assistant"; content: string }> = [], onText?: (text: string) => void): Promise<string> {
-  const reply = await complete([{ role: "system", content: SYSTEM_PROMPT }, ...history.slice(-8), { role: "user", content: message }], { onText });
+  const reply = await complete([{ role: "system", content: SYSTEM_PROMPT }, ...history.slice(-6), { role: "user", content: message }], { onText, maxTokens: 300 });
   if (!reply) throw new Error("Model boş cevap verdi. Tekrar dene.");
   return reply;
 }
@@ -320,7 +320,7 @@ export async function generateLocalQuestion(subject: string, topic: string, diff
   const prompt = `8. sınıf LGS formatında, ${subject} dersi, "${topic}" konusunda, ${difficulty} zorlukta, 4 seçenekli (A, B, C, D) özgün bir çoktan seçmeli soru yaz. Tek bir doğru cevap olsun.${avoid}
 Sadece şu JSON'u döndür:
 {"question":"soru metni","options":{"A":"...","B":"...","C":"...","D":"..."},"answer":"A","explanation":"adım adım çözüm"}`;
-  const raw = await complete([{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: prompt }], { maxTokens: 900, temperature: 0.8, json: true });
+  const raw = await complete([{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: prompt }], { maxTokens: 480, temperature: 0.8, json: true });
   const data = extractJson(raw);
   const optionsSource = data.options as Record<string, unknown> | Array<unknown> | undefined;
   const letters = ["A", "B", "C", "D"];
@@ -338,6 +338,6 @@ export async function explainLocalQuestion(question: { question?: string; option
   if (!state.modelId) return question.explanation;
   const options = question.options?.map((option) => `${option.id}) ${option.text}`).join("\n") ?? "";
   const prompt = `Soru: ${question.question ?? ""}\n${options}\nDoğru cevap: ${question.answer ?? ""}\nÖğrencinin cevabı: ${selectedAnswer}\nKayıtlı çözüm: ${question.explanation}\n\nÖğrencinin neden yanıldığını kısaca söyle, sonra doğru cevaba giden çözümü numaralı adımlarla anlat.`;
-  const reply = await complete([{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: prompt }], { maxTokens: 600, temperature: 0.3 });
+  const reply = await complete([{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: prompt }], { maxTokens: 320, temperature: 0.3 });
   return reply || question.explanation;
 }
