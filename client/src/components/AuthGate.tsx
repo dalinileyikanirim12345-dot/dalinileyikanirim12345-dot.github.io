@@ -6,6 +6,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isWebDistribution } from "../lib/platform";
 
 type AuthMode = "login" | "signup";
+type LoginAudience = "student" | "management" | "teacher" | "admin" | "admin-assistant";
+const loginAudiences: Array<{ id: LoginAudience; label: string }> = [
+  { id: "student", label: "Öğrenci" },
+  { id: "management", label: "İdare" },
+  { id: "teacher", label: "Öğretmen" },
+  { id: "admin", label: "Admin" },
+  { id: "admin-assistant", label: "Admin yardımcısı" },
+];
 
 function toE164PhoneNumber(value: string) {
   const trimmed = value.trim();
@@ -49,6 +57,8 @@ function messageForAuthError(error: unknown) {
 export default function AuthGate({ children }: { children: ReactNode }) {
   const { user, loading, offlineGuest, enterOfflineGuest } = useAuth();
   const [mode, setMode] = useState<AuthMode>("login");
+  const [loginAudience, setLoginAudience] = useState<LoginAudience>("student");
+  const isStaffLogin = loginAudience !== "student";
   const [authMethod, setAuthMethod] = useState<"email" | "phone">("email");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -274,6 +284,13 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setSmsCode("");
   };
 
+  const chooseAudience = (audience: LoginAudience) => {
+    setLoginAudience(audience);
+    setMode("login");
+    setError("");
+    setNotice("");
+  };
+
   const switchAuthMethod = (method: "email" | "phone") => {
     clearRecaptchaVerifier();
     setAuthMethod(method);
@@ -310,8 +327,16 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <div className="auth-mobile-brand"><span className="auth-brand-icon"><Sparkles size={18} /></span><span>ÖĞRENCİ HAYATI <b>/ NEH</b></span></div>
         <div className="auth-heading">
           <span className="auth-step">{mode === "login" ? "TEKRAR HOŞ GELDİN" : "YENİ HESAP"}</span>
-          <h2 id="auth-title">{mode === "login" ? "Çalışma alanına gir" : "Hesabını oluştur"}</h2>
-          <p>{mode === "login" ? "E-posta, telefon veya Google hesabınla giriş yap." : "Kişisel çalışma alanını birkaç adımda hazırla."}</p>
+          <h2 id="auth-title">{mode === "login" ? `${loginAudiences.find(({ id }) => id === loginAudience)?.label ?? "Öğrenci"} girişi` : "Hesabını oluştur"}</h2>
+          <p>{isStaffLogin && mode === "login" ? "Bu seçim yalnızca giriş ekranını belirler. İdare ve personel yetkileri henüz güvenli hesaplara bağlanmadı." : mode === "login" ? "E-posta, telefon veya Google hesabınla giriş yap." : "Kişisel çalışma alanını birkaç adımda hazırla."}</p>
+        </div>
+
+        <div className="auth-role-select">
+          <span className="auth-role-label">Giriş türü</span>
+          <div className="auth-role-grid" role="group" aria-label="Giriş türünü seç">
+            {loginAudiences.map(({ id, label }) => <button key={id} type="button" className={`auth-role-choice${loginAudience === id ? " active" : ""}`} aria-pressed={loginAudience === id} onClick={() => chooseAudience(id)}>{label}</button>)}
+          </div>
+          {isStaffLogin && <p className="auth-role-note" role="note">Şimdilik tüm girişler mevcut Firebase hesabını kullanır; bu seçim yönetici yetkisi vermez. Güvenli rol doğrulaması sonradan kurulmalı.</p>}
         </div>
 
         <div className="auth-method-switch" role="group" aria-label="Giriş yöntemi">
@@ -338,9 +363,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         </form>
 
         {mode === "login" && authMethod === "email" && <button type="button" className="auth-reset" onClick={resetPassword} disabled={busy}>Şifremi unuttum</button>}
-        <div className="auth-switch"><span>{mode === "login" ? "Hesabın yok mu?" : "Zaten hesabın var mı?"}</span><button type="button" onClick={switchMode}>{mode === "login" ? "Ücretsiz hesap oluştur" : "Giriş yap"}</button></div>
-        <button type="button" className="auth-offline-guest" onClick={enterOfflineGuest}>Hesapsız, cihazda çevrimdışı devam et</button>
-        <p className="auth-offline-note">200 hazır soru ve yerel çalışma araçları açılır. Misafir ilerlemesi bu cihazda kalır; Firebase hesabına eşitlenmez.</p>
+        {!isStaffLogin && <div className="auth-switch"><span>{mode === "login" ? "Hesabın yok mu?" : "Zaten hesabın var mı?"}</span><button type="button" onClick={switchMode}>{mode === "login" ? "Ücretsiz hesap oluştur" : "Giriş yap"}</button></div>}
+        {!isStaffLogin && <button type="button" className="auth-offline-guest" onClick={enterOfflineGuest}>Hesapsız, cihazda çevrimdışı devam et</button>}
+        {!isStaffLogin && <p className="auth-offline-note">200 hazır soru ve yerel çalışma araçları açılır. Misafir ilerlemesi bu cihazda kalır; Firebase hesabına eşitlenmez.</p>}
         <div className="auth-security"><ShieldCheck size={16} /><span>Şifren uygulamada saklanmaz.<br /><small>Oturum doğrulaması Firebase tarafından yapılır.</small></span></div>
         {isWebDistribution() && <div className="platform-download-card">
           <span className="platform-download-kicker">WEB SÜRÜMÜ / DAHA HAFİF DENEYİM</span>

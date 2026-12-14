@@ -28,7 +28,7 @@ export default function AnnouncementsPanel({ onClose }: { onClose: () => void })
           </div>
         </div>
         <button className="announcements-back" type="button" onClick={onClose}>
-          <ArrowLeft size={15} /> Koç ekranına dön
+          <ArrowLeft size={15} /> Ana menüye dön
         </button>
       </header>
       <div className="announcements-session-note"><ShieldCheck size={15} /><span>Giriş bilgilerin ana site hesabından alınır. Duyuru ve etkileşim verileri şu an bu cihazda saklanır.</span></div>

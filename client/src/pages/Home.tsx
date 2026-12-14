@@ -257,7 +257,7 @@ export default function Home() {
   const memoryNoticeTimer = useRef<number | null>(null);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<Mode>("text");
-  const [activeNav, setActiveNav] = useState("Koç ekranı");
+  const [activeNav, setActiveNav] = useState("Ana menü");
   const [isSending, setIsSending] = useState(false);
   const [chatFullscreen, setChatFullscreen] = useState(false);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
@@ -601,7 +601,7 @@ export default function Home() {
         <nav className="main-nav" aria-label="Ana menü">
           <div className="nav-caption">ÇALIŞMA ALANI</div>
           {[
-            { label: "Koç ekranı", icon: LayoutDashboard },
+            { label: "Ana menü", icon: LayoutDashboard },
             { label: "Hedefim", icon: Target },
             { label: "Deneme analizleri", icon: BarChart3 },
             { label: "Çalışma araçları", icon: Clock3 },
@@ -648,7 +648,7 @@ export default function Home() {
           <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">{getTodayLabel()}</span><button className="icon-button" aria-label="Çalışma yardımı" title="Çalışma yardımı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><button className="icon-button auth-logout" onClick={() => { void logout().catch((error) => toast.error(`Oturum kapatılamadı: ${error instanceof Error ? error.message : "Firebase bağlantısını kontrol et."}`)); }} aria-label="Oturumu kapat" title={user?.email ?? "Oturumu kapat"}><LogOut size={16} /></button><Avatar /></div>
         </header>
 
-        {activeNav === "Duyurular" ? <AnnouncementsPanel onClose={() => setActiveNav("Koç ekranı")} /> : <>
+        {activeNav === "Duyurular" ? <AnnouncementsPanel onClose={() => setActiveNav("Ana menü")} /> : <>
         <section className="content-wrap">
           <div className="intro-row">
             <div><div className="section-kicker"><span /> GÜNÜN KOKPİTİ</div><h1>{profileName ? `${profileName},` : "Bugün"} <em>ne çalışıyoruz?</em></h1><p>Küçük bir adım, sınav günü büyük fark. Rotanı birlikte kuralım.</p></div>
@@ -748,11 +748,11 @@ export default function Home() {
         </>}
       </main>
       <Suspense fallback={<div className="lazy-panel-loading" role="status">Bölüm açılıyor…</div>}>
-        {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
-        {studentPanel && <StudentPanels page={studentPanel} onClose={() => { setStudentPanel(null); setActiveNav("Koç ekranı"); }} />}
-        {showMega && <MegaLearningHub onClose={() => { setShowMega(false); setActiveNav("Koç ekranı"); }} />}
-        {showErrorResearch && <ErrorResearchPanel onClose={() => { setShowErrorResearch(false); setActiveNav("Koç ekranı"); }} />}
-        {showFinal20 && <Final20Panel onClose={() => { setShowFinal20(false); setActiveNav("Koç ekranı"); }} onPrompt={(prompt) => { setShowFinal20(false); setActiveNav("Koç ekranı"); handleQuickAction(prompt); }} />}
+        {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Ana menü")} />}
+        {studentPanel && <StudentPanels page={studentPanel} onClose={() => { setStudentPanel(null); setActiveNav("Ana menü"); }} />}
+        {showMega && <MegaLearningHub onClose={() => { setShowMega(false); setActiveNav("Ana menü"); }} />}
+        {showErrorResearch && <ErrorResearchPanel onClose={() => { setShowErrorResearch(false); setActiveNav("Ana menü"); }} />}
+        {showFinal20 && <Final20Panel onClose={() => { setShowFinal20(false); setActiveNav("Ana menü"); }} onPrompt={(prompt) => { setShowFinal20(false); setActiveNav("Ana menü"); handleQuickAction(prompt); }} />}
         {showPageAI && <PageAI page={activeNav} onClose={() => setShowPageAI(false)} />}
       </Suspense>
       {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; safeStorageSet("oh-profile-name", name); safeStorageSet("oh-profile-grade", String(form.get("grade") || "8. sınıf")); safeStorageSet("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Koçun sana hangi adla seslensin?</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
