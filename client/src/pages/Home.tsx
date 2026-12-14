@@ -37,7 +37,7 @@ import type { Question } from "../data/questionBank";
 import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import { publicAsset } from "../lib/assets";
-import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, isModelDownloaded, localAiSupported, localChat, selectLocalModel, subscribeLocalAi } from "../lib/localAi";
+import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, localAiSupported, localChat, selectLocalModel, subscribeLocalAi } from "../lib/localAi";
 import ModelPicker from "../components/ModelPicker";
 import DailyRoutines from "../components/DailyRoutines";
 import { isWebDistribution } from "../lib/platform";
@@ -248,7 +248,7 @@ function Avatar({ small = false }: { small?: boolean }) {
 }
 
 export default function Home() {
-  const { user, logout } = useAuth();
+  const { user, offlineGuest, logout } = useAuth();
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [memoryNow, setMemoryNow] = useState(Date.now());
   const [memoryNotice, setMemoryNotice] = useState("");
@@ -339,21 +339,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!user || aiState.modelId || aiState.status !== "idle" || !localAiSupported()) return;
+    if ((!user && !offlineGuest) || aiState.modelId || aiState.status !== "idle" || !localAiSupported()) return;
     let cancelled = false;
-    void isModelDownloaded("smollm2-360m")
-      .then((cached) => {
-        if (!cached || cancelled) return;
-        return selectLocalModel("smollm2-360m");
-      })
+    void selectLocalModel("smollm2-360m")
       .then(() => {
-        if (!cancelled && getLocalAiState().modelId === "smollm2-360m") toast.success("Daha önce indirilen hafif AI hazır — yeniden indirilmiyor.");
+        if (!cancelled && getLocalAiState().modelId === "smollm2-360m") toast.success("Hafif AI hazır — öğretmen modunda kullanabilirsin.");
       })
-      .catch(() => {
-        if (!cancelled) toast.info("Kayıtlı AI modeli bulunamadı; istersen model menüsünden bir kez indirebilirsin.");
+      .catch((error) => {
+        if (!cancelled) toast.info(`Hafif AI başlatılamadı; model menüsünden yeniden deneyebilirsin. ${error instanceof Error ? error.message : ""}`);
       });
     return () => { cancelled = true; };
-  }, [user, aiState.modelId, aiState.status]);
+  }, [user, offlineGuest, aiState.modelId, aiState.status]);
 
   useEffect(() => {
     const updateGoal = () => setDailyGoal(readDailyGoal());
@@ -643,7 +639,7 @@ export default function Home() {
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setIsSidebarOpen(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
           <div className="crumbs"><span>KOÇ EKRANI</span><ChevronRight size={14} /><strong>BUGÜN</strong></div>
-          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">{getTodayLabel()}</span><button className="icon-button" aria-label="Çalışma yardımı" title="Çalışma yardımı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><button className="icon-button auth-logout" onClick={() => { void logout().catch(() => toast.error("Oturum kapatılamadı.")); }} aria-label="Oturumu kapat" title={user?.email ?? "Oturumu kapat"}><LogOut size={16} /></button><Avatar /></div>
+          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">{getTodayLabel()}</span><button className="icon-button" aria-label="Çalışma yardımı" title="Çalışma yardımı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><button className="icon-button auth-logout" onClick={() => { void logout().catch((error) => toast.error(`Oturum kapatılamadı: ${error instanceof Error ? error.message : "Firebase bağlantısını kontrol et."}`)); }} aria-label="Oturumu kapat" title={user?.email ?? "Oturumu kapat"}><LogOut size={16} /></button><Avatar /></div>
         </header>
 
         <section className="content-wrap">

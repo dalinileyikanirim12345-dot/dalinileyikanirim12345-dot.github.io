@@ -29,7 +29,7 @@ export type LocalModel = {
 };
 
 export const LOCAL_MODELS: LocalModel[] = [
-  { id: "smollm2-360m", name: "SmolLM2 360M", family: "HuggingFace", sizeMB: 204, memoryMB: 376, quality: 1, description: "En küçük ve en hızlı. Türkçesi zayıf; eski telefonlar için.", webgpuF16: "SmolLM2-360M-Instruct-q4f16_1-MLC", webgpuF32: "SmolLM2-360M-Instruct-q4f32_1-MLC", cpu: { repo: "HuggingFaceTB/SmolLM2-360M-Instruct", sizeMB: 390 } },
+  { id: "smollm2-360m", name: "SmolLM2 360M", family: "HuggingFace", sizeMB: 204, memoryMB: 376, quality: 1, description: "En küçük ve en hızlı. Türkçesi zayıf; eski telefonlar için.", webgpuF16: "SmolLM2-360M-Instruct-q4f16_1-MLC", webgpuF32: "SmolLM2-360M-Instruct-q4f32_1-MLC", cpu: { repo: "onnx-community/SmolLM2-360M-Instruct-ONNX", sizeMB: 390 } },
   { id: "qwen2.5-0.5b", name: "Qwen2.5 0.5B", family: "Qwen", sizeMB: 278, memoryMB: 945, quality: 1, description: "Hafif ve hızlı. Kısa sohbet ve basit açıklamalar.", webgpuF16: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", webgpuF32: "Qwen2.5-0.5B-Instruct-q4f32_1-MLC", cpu: { repo: "onnx-community/Qwen2.5-0.5B-Instruct", sizeMB: 790 } },
   { id: "qwen3-0.6b", name: "Qwen3 0.6B", family: "Qwen", sizeMB: 335, memoryMB: 1403, quality: 2, description: "Boyut ve kalite dengesi. Çoğu cihaz için önerilen.", webgpuF16: "Qwen3-0.6B-q4f16_1-MLC", webgpuF32: "Qwen3-0.6B-q4f32_1-MLC", cpu: { repo: "onnx-community/Qwen3-0.6B-ONNX", sizeMB: 925 }, supportsThinkingToggle: true, recommended: true },
   { id: "llama3.2-1b", name: "Llama 3.2 1B", family: "Meta", sizeMB: 695, memoryMB: 879, quality: 2, description: "Düzenli ve anlaşılır cevaplar. Az bellek kullanır.", webgpuF16: "Llama-3.2-1B-Instruct-q4f16_1-MLC", webgpuF32: "Llama-3.2-1B-Instruct-q4f32_1-MLC" },
