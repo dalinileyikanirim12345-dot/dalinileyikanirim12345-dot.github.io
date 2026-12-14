@@ -92,7 +92,7 @@ input,textarea,select{font-size:max(16px,1em);-webkit-user-select:text;user-sele
     <p class="note" id="need" style="margin-bottom:10px">Misafir olarak paylaşabilirsin; bu cihazda saklanır. Ana sitedeki hesabını kullanmak için <a class="back" href="./">ana sitede giriş yap</a>.</p>
     <fieldset id="cf" style="border:0;margin:0;padding:0;min-width:0">
     <div class="row" style="margin-top:0">
-      <div class="grow"><label for="nm">Görünen adın (e-postan paylaşılmaz)</label><input id="nm" maxlength="30" autocomplete="nickname"></div>
+      <div class="grow"><label for="nm">Duyuruda görünecek ad (değiştirebilirsin)</label><input id="nm" maxlength="30" autocomplete="nickname" placeholder="Örn. Eren"></div>
       <div class="grow"><label for="cat">Kategori</label><select id="cat"></select></div>
     </div>
     <label for="tx" style="margin-top:12px">Duyuru metni</label>
@@ -679,14 +679,14 @@ function rel(t){const s=Math.round((Date.now()-t)/1000);if(s<60)return'şimdi';c
 function linkify(el,t){t.split(/(https?:\/\/[^\s<]+|#[\p{L}\p{N}_]+)/gu).forEach((s,i)=>{if(i%2){
   if(s[0]==='#'){const b=E('button','tagbtn',s);b.onclick=()=>{q=s.toLowerCase();$('q').value=s;scrollTo({top:0,behavior:'smooth'});draw();};el.append(b);}
   else{const a=E('a',null,s);a.href=s;a.target='_blank';a.rel='noopener noreferrer nofollow';el.append(a);}}else el.append(s);});}
-const name=()=>($('nm').value.trim()||'Öğrenci').slice(0,30);
+const name=()=>($('nm').value.trim()||'Örnek Öğrenci').slice(0,30);
 
 /* Ana sitedeki Firebase oturumunu paylaş. */
 $('out').onclick=()=>signOut(auth).catch(fail);
 onAuthStateChanged(auth,u=>{
   user=u||guestUser();$('meRow').hidden=false;$('out').hidden=!u;$('need').hidden=!!u;
-  if(u){const profileName=(ls.get('duyuru-ad',null)||u.displayName||u.email?.split('@')[0]||'Öğrenci').slice(0,30);$('nm').value=profileName;$('who').textContent='Ana site hesabı: '+(u.displayName||u.email||'Giriş yapıldı');}
-  else{$('nm').value=(ls.get('duyuru-ad',null)||'Öğrenci').slice(0,30);$('who').textContent='Misafir · paylaşımlar bu cihazda';}
+  if(u){const profileName=(ls.get('duyuru-ad','Örnek Öğrenci')||'Örnek Öğrenci').slice(0,30);$('nm').value=profileName;$('who').textContent='Ana site hesabı: '+(u.displayName||u.email||'Giriş yapıldı');}
+  else{$('nm').value=(ls.get('duyuru-ad','Örnek Öğrenci')||'Örnek Öğrenci').slice(0,30);$('who').textContent='Misafir · paylaşımlar bu cihazda';}
   draw();
 },e=>{user=guestUser();$('meRow').hidden=false;$('out').hidden=true;$('need').hidden=false;$('who').textContent='Misafir · paylaşımlar bu cihazda';$('msg').textContent='Ana site oturumu okunamadı; misafir olarak yerel paylaşım yapabilirsin. ('+(e.code||'auth/error')+')';draw();});
 
