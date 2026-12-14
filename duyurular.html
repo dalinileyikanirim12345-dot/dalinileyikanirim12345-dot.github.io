@@ -72,10 +72,6 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--dim)}
 dialog{background:transparent;border:0;padding:0;max-width:96vw;max-height:96vh}
 dialog::backdrop{background:#000c}
 dialog img{max-width:96vw;max-height:92vh;display:block;border-radius:8px;cursor:zoom-out}
-#authBox{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--ink);padding:24px 16px;display:flex}
-#authBox>div{width:100%;max-width:420px;margin:auto}
-#authBox h2{font-size:1.8rem}
-#authBox .row button,#google{flex:1;justify-content:center}#google{width:100%}
 input,textarea,select{font-size:max(16px,1em);-webkit-user-select:text;user-select:text}
 [hidden]{display:none!important}
 </style>
@@ -83,26 +79,14 @@ input,textarea,select{font-size:max(16px,1em);-webkit-user-select:text;user-sele
 <body>
 <main>
   <header class="top">
-    <div><h1>Duyurular</h1><p class="sub">Bu pano şu anda yalnızca bu cihazda saklanır; diğer ziyaretçilerle paylaşılmaz. Burada kullandığın parola site hesabından ayrıdır.</p></div>
+    <div><h1>Duyurular</h1><p class="sub">Hesabın ana sitedeki Firebase oturumundan tanınır. Duyuru ve etkileşim verileri ise şu anda yalnızca bu cihazda saklanır; diğer ziyaretçilerle paylaşılmaz.</p></div>
     <div><a class="back" href="./">Ana siteye dön</a><button class="link" id="fm" aria-label="Yazıyı küçült">A−</button><button class="link" id="fp" aria-label="Yazıyı büyüt">A+</button><button class="link" id="theme" aria-label="Açık ve koyu tema arasında geçiş yap">Tema</button></div>
   </header>
-
-  <section id="authBox" aria-labelledby="h-auth" hidden><div class="panel">
-    <h2 id="h-auth">Duyurular’a giriş</h2>
-    <div class="row">
-      <div class="grow"><label for="em">E-posta</label><input id="em" type="email" autocomplete="email"></div>
-      <div class="grow"><label for="pw">Şifre</label><input id="pw" type="password" autocomplete="current-password" minlength="6"></div>
-    </div>
-    <div class="row"><button id="login">Giriş yap</button><button id="signup">Hesap oluştur</button></div>
-    <p class="msg" id="authMsg" role="alert"></p>
-    <p class="note">Hesap yalnızca bu cihazda durur. İlk kez geliyorsan “Hesap oluştur”a bas.</p>
-    <div class="row"><button class="link" id="skip">Giriş yapmadan göz at</button></div>
-  </div></section>
 
   <section class="panel" id="compose" aria-labelledby="h-new">
     <div class="me" id="meRow" hidden><span id="who"></span><button class="link" id="out">Çıkış yap</button></div>
     <h2 id="h-new" style="margin-top:8px">Yeni duyuru</h2>
-    <p class="note" id="need" style="margin-bottom:10px">Yazabilirsin; paylaşmak için giriş yap. <button type="button" class="link" id="goLogin">Giriş ekranını aç</button></p>
+    <p class="note" id="need" style="margin-bottom:10px">Duyuru paylaşmak için ana sitede oturum aç. <a class="back" href="./">Ana sitede giriş yap</a></p>
     <fieldset id="cf" style="border:0;margin:0;padding:0;min-width:0">
     <div class="row" style="margin-top:0">
       <div class="grow"><label for="nm">Görünen adın (e-postan paylaşılmaz)</label><input id="nm" maxlength="30" autocomplete="nickname"></div>
@@ -645,11 +629,15 @@ G.tugla=st=>{
 </script>
 
 <script type="module">
-const K='duyuru-veri';let DB={},LS_=[],authCb=()=>{};
+import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
+const firebaseConfig={apiKey:'AIzaSyDw8ZEgoMtJluo6-7b0XucwQ6_-_HCLJ7g',authDomain:'hersey-dahil-ba45c.firebaseapp.com',projectId:'hersey-dahil-ba45c',storageBucket:'hersey-dahil-ba45c.firebasestorage.app',messagingSenderId:'479089642654',appId:'1:479089642654:web:4d29ffe5f11b018788ff8f',measurementId:'G-2HFVKTP5YG'};
+const app=getApps().length?getApp():initializeApp(firebaseConfig),auth=getAuth(app);
+const K='duyuru-veri';let DB={},LS_=[];
 try{DB=JSON.parse(localStorage.getItem(K))||{};}catch(_){}
 const commit=n=>{try{localStorage.setItem(K,JSON.stringify(n));}catch(_){throw{code:'dolu'};}DB=n;LS_.forEach(f=>f());};
 const edit=fn=>{const n=JSON.parse(JSON.stringify(DB));fn(n);commit(n);};
-const initializeApp=()=>({}),getAuth=()=>({}),getFirestore=()=>({}),serverTimestamp=()=>Date.now();
+const getFirestore=()=>({}),serverTimestamp=()=>Date.now();
 const collection=(d,c)=>c,doc=(d,c,id)=>({c,id}),orderBy=(f,dir)=>({desc:dir==='desc'}),limit=n=>({n}),query=(c,...a)=>Object.assign({c},...a);
 const addDoc=async(c,x)=>edit(n=>{(n[c]||(n[c]={}))[Date.now().toString(36)+Math.random().toString(36).slice(2,7)]=x;});
 const setDoc=async(r,x)=>edit(n=>{(n[r.c]||(n[r.c]={}))[r.id]=x;});
@@ -657,16 +645,7 @@ const updateDoc=async(r,x)=>edit(n=>Object.assign(n[r.c][r.id],x));
 const deleteDoc=async r=>edit(n=>{delete(n[r.c]||{})[r.id];});
 function onSnapshot(q,f){const g=()=>{let a=Object.entries(DB[q.c]||{}).sort((x,y)=>(x[1].createdAt||0)-(y[1].createdAt||0));if(q.desc)a.reverse();
   f({docs:a.slice(0,q.n).map(([id,x])=>({id,data:()=>({...x,createdAt:x.createdAt&&{toMillis:()=>x.createdAt}})}))});};LS_.push(g);setTimeout(g);return()=>{LS_=LS_.filter(h=>h!==g);};}
-const hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.codePointAt(0),16777619)>>>0;return h.toString(16);};
-const users=()=>{try{return JSON.parse(localStorage.getItem('duyuru-hesap'))||{};}catch(_){return {};}};
-const enter=m=>{try{localStorage.setItem('duyuru-oturum',m);}catch(_){}authCb(m?{uid:hash(m),displayName:m.split('@')[0]}:null);};
-const onAuthStateChanged=(a,f)=>{authCb=f;setTimeout(()=>{let m='';try{m=localStorage.getItem('duyuru-oturum')||'';}catch(_){}enter(m);});};
-const signOut=async()=>enter('');
-const need=(m,p)=>{if(!m)throw{code:'auth/missing-email'};if(p.length<6)throw{code:'auth/weak-password'};};
-const createUserWithEmailAndPassword=async(a,m,p)=>{m=m.toLowerCase();need(m,p);const u=users();if(u[m])throw{code:'auth/email-already-in-use'};u[m]=hash(m+p);localStorage.setItem('duyuru-hesap',JSON.stringify(u));enter(m);};
-const signInWithEmailAndPassword=async(a,m,p)=>{m=m.toLowerCase();if(users()[m]!==hash(m+p))throw{code:'auth/invalid-credential'};enter(m);};
-const app=initializeApp();
-const auth=getAuth(app), db=getFirestore(app);
+const db=getFirestore(app);
 const ADMINS=[]; // Yönetici UID'lerini buraya ve Firestore kurallarına yaz
 const CATS=['Genel','Matematik','Türkçe','Fen','Sosyal','İngilizce','Etkinlik','Soru-Cevap'];
 const RX={like:'👍',love:'❤️',haha:'😂',fire:'🔥',clap:'👏'};
@@ -696,19 +675,13 @@ function linkify(el,t){t.split(/(https?:\/\/[^\s<]+|#[\p{L}\p{N}_]+)/gu).forEach
   else{const a=E('a',null,s);a.href=s;a.target='_blank';a.rel='noopener noreferrer nofollow';el.append(a);}}else el.append(s);});}
 const name=()=>($('nm').value.trim()||'Öğrenci').slice(0,30);
 
-/* giriş */
-const ERR={'auth/invalid-credential':'E-posta ya da şifre yanlış.','auth/invalid-email':'E-posta adresi geçerli değil.','auth/email-already-in-use':'Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene.','auth/weak-password':'Şifre en az 6 karakter olmalı.','auth/popup-closed-by-user':'Giriş penceresi kapatıldı.','auth/popup-blocked':'Açılır pencere engellendi. E-posta ile giriş yapmayı dene.','auth/unauthorized-domain':'Bu alan adı Firebase’de yetkili değil (Authentication > Settings > Authorized domains).','auth/operation-not-allowed':'Bu giriş yöntemi Firebase’de açık değil.'};
-async function run(fn){$('authMsg').textContent='';try{await fn();}catch(e){const X={'auth/operation-not-allowed':'Bu giriş yöntemi Firebase’de kapalı. Authentication > Sign-in method bölümünden aç.','auth/unauthorized-domain':'Bu site adresi izinli değil. Firebase > Authentication > Settings > Authorized domains bölümüne '+location.hostname+' ekle.','auth/invalid-credential':'E-posta ya da şifre yanlış. Hesabın yoksa “Hesap oluştur”a, Google ile açtıysan Google düğmesine bas.','auth/network-request-failed':'İnternet bağlantısı kurulamadı.','auth/too-many-requests':'Çok fazla deneme yapıldı. Biraz bekle.','auth/missing-password':'Şifreni yaz.','auth/missing-email':'E-posta adresini yaz.'};
-  $('authMsg').textContent=(X[e.code]||ERR[e.code]||'Giriş yapılamadı.')+' ['+(e.code||e.message)+']';}}
-$('login').onclick=async()=>{if(await gizliMi($('pw').value)){$('pw').value='';openGame();return;}run(()=>signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value));};
-$('signup').onclick=()=>run(()=>createUserWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value));
-$('pw').onkeydown=e=>{if(e.key==='Enter')$('login').click();};
-$('out').onclick=()=>signOut(auth);
+/* Ana sitedeki Firebase oturumunu paylaş. */
+$('out').onclick=()=>signOut(auth).catch(fail);
 onAuthStateChanged(auth,u=>{
-  user=u;$('authBox').hidden=!!u;document.body.style.overflow=u?'':'hidden';$('meRow').hidden=!u;$('need').hidden=!!u;
-  if(u){$('nm').value=(ls.get('duyuru-ad',null)||u.displayName||'Öğrenci').slice(0,30);$('who').textContent=u.displayName?'Giriş yapıldı: '+u.displayName:'Giriş yapıldı';}
+  user=u;$('meRow').hidden=!u;$('need').hidden=!!u;$('cf').disabled=!u;
+  if(u){const profileName=(ls.get('duyuru-ad',null)||u.displayName||u.email?.split('@')[0]||'Öğrenci').slice(0,30);$('nm').value=profileName;$('who').textContent='Ana site hesabı: '+(u.displayName||u.email||'Giriş yapıldı');}
   draw();
-});
+},e=>{$('need').hidden=false;$('need').textContent='Ana site hesabı okunamadı. Sayfayı yenile veya ana siteye dönüp tekrar giriş yap. ('+(e.code||'auth/error')+')';});
 
 /* form: kategori, sayaç, taslak */
 CATS.forEach(c=>$('cat').append(new Option(c,c)));
@@ -757,13 +730,11 @@ function openGame(){
 }
 
 /* paylaş */
-$('skip').onclick=()=>{$('authBox').hidden=true;document.body.style.overflow='';};
-$('goLogin').onclick=()=>{$('authBox').hidden=false;document.body.style.overflow='hidden';};
 $('send').onclick=async()=>{
   const m=$('msg');m.textContent='';
   const text=$('tx').value.trim(),opts=$('poll').value.split('\n').map(s=>s.trim().slice(0,40)).filter(Boolean).slice(0,4);
   if(await gizliMi(text)){$('tx').value='';ls.set('duyuru-taslak',{});cnt();openGame();return;}
-  if(!user){$('goLogin').click();$('authMsg').textContent='Paylaşmak için önce giriş yap. Yazın silinmedi.';return;}
+  if(!user){$('msg').textContent='Paylaşmak için ana sitede giriş yap. Yazın silinmedi.';return;}
   const link=$('lnk').value.trim(),ql=$('quiz').value.split('\n').map(s=>s.trim()).filter(Boolean);let quiz=null;
   if(ql.length){const o=ql.slice(1,5),c=o.findIndex(x=>x.startsWith('*'));if(o.length<2||c<0){m.textContent='Test için soru, en az 2 seçenek ve * işaretli doğru cevap yaz.';return;}quiz={q:ql[0].slice(0,200),o:o.map(x=>x.replace(/^\*\s*/,'').slice(0,60)),c};}
   if(link&&!link.startsWith('https://')){m.textContent='Bağlantı https:// ile başlamalı.';return;}
