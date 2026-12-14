@@ -40,6 +40,7 @@ import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilt
 import { publicAsset } from "../lib/assets";
 import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, localAiSupported, localChat, selectLocalModel, subscribeLocalAi } from "../lib/localAi";
 import ModelPicker from "../components/ModelPicker";
+import AnnouncementsPanel from "../components/AnnouncementsPanel";
 import DailyRoutines from "../components/DailyRoutines";
 import { isWebDistribution } from "../lib/platform";
 import { useAuth } from "../contexts/AuthContext";
@@ -611,7 +612,7 @@ export default function Home() {
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
-          {isWebDistribution() && <button className="nav-item" type="button" onClick={() => { window.location.assign(publicAsset("duyurular.html")); }}>
+          {isWebDistribution() && <button className={`nav-item ${activeNav === "Duyurular" ? "active" : ""}`} type="button" onClick={() => { setActiveNav("Duyurular"); setIsSidebarOpen(false); }}>
             <Megaphone size={17} /><span>Duyurular</span><ChevronRight size={14} className="nav-arrow" />
           </button>}
           <div className="nav-caption nav-caption-spaced">EK ÇALIŞMA ARAÇLARI</div>
@@ -643,10 +644,11 @@ export default function Home() {
       <main className="main-content">
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setIsSidebarOpen(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
-          <div className="crumbs"><span>KOÇ EKRANI</span><ChevronRight size={14} /><strong>BUGÜN</strong></div>
+          <div className="crumbs"><span>ÖĞRENCİ HAYATI</span><ChevronRight size={14} /><strong>{activeNav === "Duyurular" ? "DUYURULAR" : "BUGÜN"}</strong></div>
           <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">{getTodayLabel()}</span><button className="icon-button" aria-label="Çalışma yardımı" title="Çalışma yardımı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><button className="icon-button auth-logout" onClick={() => { void logout().catch((error) => toast.error(`Oturum kapatılamadı: ${error instanceof Error ? error.message : "Firebase bağlantısını kontrol et."}`)); }} aria-label="Oturumu kapat" title={user?.email ?? "Oturumu kapat"}><LogOut size={16} /></button><Avatar /></div>
         </header>
 
+        {activeNav === "Duyurular" ? <AnnouncementsPanel onClose={() => setActiveNav("Koç ekranı")} /> : <>
         <section className="content-wrap">
           <div className="intro-row">
             <div><div className="section-kicker"><span /> GÜNÜN KOKPİTİ</div><h1>{profileName ? `${profileName},` : "Bugün"} <em>ne çalışıyoruz?</em></h1><p>Küçük bir adım, sınav günü büyük fark. Rotanı birlikte kuralım.</p></div>
@@ -743,6 +745,7 @@ export default function Home() {
         </section>}
         {isWebDistribution() && <Suspense fallback={null}><CommunityPromotion /></Suspense>}
         <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH v0.7 <span className="footer-separator">/</span> 8. sınıf LGS • Qwen3 isteğe bağlı • sohbet belleği 1 saat</span></footer>
+        </>}
       </main>
       <Suspense fallback={<div className="lazy-panel-loading" role="status">Bölüm açılıyor…</div>}>
         {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}

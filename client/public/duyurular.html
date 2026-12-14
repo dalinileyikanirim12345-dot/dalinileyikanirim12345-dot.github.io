@@ -72,6 +72,9 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--dim)}
 dialog{background:transparent;border:0;padding:0;max-width:96vw;max-height:96vh}
 dialog::backdrop{background:#000c}
 dialog img{max-width:96vw;max-height:92vh;display:block;border-radius:8px;cursor:zoom-out}
+body.embedded{padding:14px;background:#071016;color:#eef8f7}
+body.embedded main{max-width:1120px}
+body.embedded .top{display:none}
 input,textarea,select{font-size:max(16px,1em);-webkit-user-select:text;user-select:text}
 [hidden]{display:none!important}
 </style>
@@ -631,6 +634,8 @@ G.tugla=st=>{
 <script type="module">
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
+const embedded=new URLSearchParams(location.search).get('embed')==='1';
+if(embedded){document.body.classList.add('embedded');if('ResizeObserver'in window){const report=()=>parent.postMessage({type:'neh-announcements-size',height:document.documentElement.scrollHeight},location.origin);new ResizeObserver(report).observe(document.body);addEventListener('load',report,{once:true});}}
 const firebaseConfig={apiKey:'AIzaSyDw8ZEgoMtJluo6-7b0XucwQ6_-_HCLJ7g',authDomain:'hersey-dahil-ba45c.firebaseapp.com',projectId:'hersey-dahil-ba45c',storageBucket:'hersey-dahil-ba45c.firebasestorage.app',messagingSenderId:'479089642654',appId:'1:479089642654:web:4d29ffe5f11b018788ff8f',measurementId:'G-2HFVKTP5YG'};
 const app=getApps().length?getApp():initializeApp(firebaseConfig),auth=getAuth(app);
 const K='duyuru-veri';let DB={},LS_=[];

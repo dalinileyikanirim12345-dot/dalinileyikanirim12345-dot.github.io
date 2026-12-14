@@ -1029,3 +1029,26 @@ h1 em { color: var(--cyan); }
 .large-models-panel li small { grid-column:1/-1; color:var(--text-muted); font-size:9px; }
 @media(max-width:650px) { .routine-list { grid-template-columns:1fr; }.daily-routines { padding:14px; }.routine-add-form button { padding-inline:8px; } }
 @media(max-width:560px) { .large-models-panel { grid-template-columns:1fr; } }
+
+
+.announcements-in-app { max-width: 1600px; margin: 0 auto; padding: 32px clamp(18px, 4vw, 64px) 48px; }
+.announcements-page-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.announcements-heading { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.announcements-mark { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 auto; color: var(--cyan); border: 1px solid rgba(99,230,226,.25); border-radius: 14px; background: rgba(99,230,226,.09); }
+.announcements-kicker { color: #74a5aa; font-size: 9px; font-weight: 800; letter-spacing: 1.35px; }
+.announcements-page-head h1 { margin: 4px 0 5px; color: var(--text); font-size: clamp(26px, 3vw, 36px); letter-spacing: -1.3px; line-height: 1.1; }
+.announcements-page-head p { margin: 0; color: #89a7ad; font-size: 12px; }
+.announcements-back { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 13px; color: #b6d0d4; border: 1px solid var(--line); border-radius: 10px; background: rgba(12,24,32,.72); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.announcements-back:hover { color: var(--cyan); border-color: rgba(99,230,226,.4); background: rgba(99,230,226,.07); }
+.announcements-session-note { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 13px; padding: 11px 14px; color: #9db7bc; border: 1px solid rgba(99,230,226,.15); border-radius: 11px; background: rgba(99,230,226,.045); font-size: 11px; line-height: 1.5; }
+.announcements-session-note svg { flex: 0 0 auto; margin-top: 1px; color: var(--cyan); }
+.announcements-frame { display: block; width: 100%; min-height: 720px; border: 1px solid rgba(177,220,230,.14); border-radius: 16px; background: #071016; box-shadow: 0 20px 56px rgba(0,0,0,.2); }
+@media (max-width: 650px) {
+  .announcements-in-app { padding: 20px 12px 28px; }
+  .announcements-page-head { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .announcements-mark { width: 40px; height: 40px; border-radius: 12px; }
+  .announcements-page-head p { max-width: 42ch; }
+  .announcements-back { min-height: 36px; }
+  .announcements-session-note { font-size: 10px; }
+  .announcements-frame { min-height: 690px; border-radius: 12px; }
+}
