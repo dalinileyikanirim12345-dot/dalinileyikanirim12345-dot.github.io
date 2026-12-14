@@ -340,11 +340,12 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if ((!user && !offlineGuest) || aiState.modelId || aiState.status !== "idle" || !localAiSupported()) return;
+    if ((!user && !offlineGuest) || aiState.status !== "idle" || !localAiSupported()) return;
     let cancelled = false;
-    void selectLocalModel("smollm2-360m")
+    const modelId = aiState.modelId ?? "smollm2-360m";
+    void selectLocalModel(modelId)
       .then(() => {
-        if (!cancelled && getLocalAiState().modelId === "smollm2-360m") toast.success("Hafif AI hazır — öğretmen modunda kullanabilirsin.");
+        if (!cancelled && getLocalAiState().modelId === modelId) toast.success("Yapay zekâ hazır — öğretmen modunda kullanabilirsin.");
       })
       .catch((error) => {
         if (!cancelled) toast.info(`Hafif AI başlatılamadı; model menüsünden yeniden deneyebilirsin. ${error instanceof Error ? error.message : ""}`);
