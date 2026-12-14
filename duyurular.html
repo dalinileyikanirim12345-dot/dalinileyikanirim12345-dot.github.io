@@ -87,9 +87,9 @@ input,textarea,select{font-size:max(16px,1em);-webkit-user-select:text;user-sele
   </header>
 
   <section class="panel" id="compose" aria-labelledby="h-new">
-    <div class="me" id="meRow" hidden><span id="who"></span><button class="link" id="out">Çıkış yap</button></div>
+    <div class="me" id="meRow" hidden><span id="who"></span><button class="link" id="out" hidden>Çıkış yap</button></div>
     <h2 id="h-new" style="margin-top:8px">Yeni duyuru</h2>
-    <p class="note" id="need" style="margin-bottom:10px">Duyuru paylaşmak için ana sitede oturum aç. <a class="back" href="./">Ana sitede giriş yap</a></p>
+    <p class="note" id="need" style="margin-bottom:10px">Misafir olarak paylaşabilirsin; bu cihazda saklanır. Ana sitedeki hesabını kullanmak için <a class="back" href="./">ana sitede giriş yap</a>.</p>
     <fieldset id="cf" style="border:0;margin:0;padding:0;min-width:0">
     <div class="row" style="margin-top:0">
       <div class="grow"><label for="nm">Görünen adın (e-postan paylaşılmaz)</label><input id="nm" maxlength="30" autocomplete="nickname"></div>
@@ -657,9 +657,10 @@ const RX={like:'👍',love:'❤️',haha:'😂',fire:'🔥',clap:'👏'};
 const $=id=>document.getElementById(id);
 const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch(_){return d;}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(_){}}};
+const guestUser=()=>{let id='';try{id=localStorage.getItem('duyuru-misafir-id')||'';if(!id){id=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem('duyuru-misafir-id',id);}}catch(_){}return{uid:'misafir-'+(id||'yerel'),displayName:'Misafir',guest:true};};
 
 let onlySoon=false,att=null;const MED=new Map(),ANS={};
-let user=null,image='',N=20,docs=[],RXS=[],VTS=[],CMS=[],unA=null;
+let user=guestUser(),image='',N=20,docs=[],RXS=[],VTS=[],CMS=[],unA=null;
 let cat='Tümü',q='',sort='new',onlySaved=false,onlyMine=false,editing=null,hashDone=false;
 const open=new Set(),drafts={},saved=new Set(ls.get('duyuru-kayit',[])),seen=+localStorage.getItem('duyuru-seen')||0;
 
@@ -683,10 +684,11 @@ const name=()=>($('nm').value.trim()||'Öğrenci').slice(0,30);
 /* Ana sitedeki Firebase oturumunu paylaş. */
 $('out').onclick=()=>signOut(auth).catch(fail);
 onAuthStateChanged(auth,u=>{
-  user=u;$('meRow').hidden=!u;$('need').hidden=!!u;$('cf').disabled=!u;
+  user=u||guestUser();$('meRow').hidden=false;$('out').hidden=!u;$('need').hidden=!!u;
   if(u){const profileName=(ls.get('duyuru-ad',null)||u.displayName||u.email?.split('@')[0]||'Öğrenci').slice(0,30);$('nm').value=profileName;$('who').textContent='Ana site hesabı: '+(u.displayName||u.email||'Giriş yapıldı');}
+  else{$('nm').value=(ls.get('duyuru-ad',null)||'Öğrenci').slice(0,30);$('who').textContent='Misafir · paylaşımlar bu cihazda';}
   draw();
-},e=>{$('need').hidden=false;$('need').textContent='Ana site hesabı okunamadı. Sayfayı yenile veya ana siteye dönüp tekrar giriş yap. ('+(e.code||'auth/error')+')';});
+},e=>{user=guestUser();$('meRow').hidden=false;$('out').hidden=true;$('need').hidden=false;$('who').textContent='Misafir · paylaşımlar bu cihazda';$('msg').textContent='Ana site oturumu okunamadı; misafir olarak yerel paylaşım yapabilirsin. ('+(e.code||'auth/error')+')';draw();});
 
 /* form: kategori, sayaç, taslak */
 CATS.forEach(c=>$('cat').append(new Option(c,c)));
@@ -721,6 +723,7 @@ function media(p,id){
 
 /* gizli bölüm */
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.codePointAt(0),16777619)>>>0;return h.toString(16);};
 const gizliMi=async t=>hash(t.replace(/\s/g,''))==='69c853a';
 function openGame(){
   const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;z-index:99;background:#000';
