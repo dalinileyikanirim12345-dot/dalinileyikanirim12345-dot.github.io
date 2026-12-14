@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   LayoutDashboard,
   ListChecks,
+  Megaphone,
   LogOut,
   Maximize2,
   Minimize2,
@@ -609,6 +610,9 @@ export default function Home() {
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
+          {isWebDistribution() && <button className="nav-item" type="button" onClick={() => { window.location.assign(publicAsset("duyurular.html")); }}>
+            <Megaphone size={17} /><span>Duyurular</span><ChevronRight size={14} className="nav-arrow" />
+          </button>}
           <div className="nav-caption nav-caption-spaced">EK ÇALIŞMA ARAÇLARI</div>
           {[
             { label: "Hata araştırma", icon: Bug },
